@@ -171,6 +171,13 @@ jobs:
           fi
           echo "$OUT"
           echo "$OUT" | grep -q "E_EVAL_THREW.*notDefinedAnywhere"
+          # The bar-region properties (#359) are set from an adopted sheet in
+          # bridge.js; with no sheet they read empty. 0px here: a Mac window
+          # has no safe-area insets and no system bar height or width.
+          OUT=$("$GITHUB_WORKSPACE/.build/debug/swift-pwa" drive eval --attach "$PORT" --token "$TOKEN" \
+            "[\"top-offset\", \"bottom-height\", \"right-width\"].map((n) => getComputedStyle(document.documentElement).getPropertyValue(\"--swiftpwa-bar-\" + n).trim()).join(\"|\")")
+          echo "$OUT"
+          echo "$OUT" | grep -q "0px|0px|0px"
           # macOS has no alternate icons, and says so rather than offering one.
           OUT=$("$GITHUB_WORKSPACE/.build/debug/swift-pwa" drive eval --attach "$PORT" --token "$TOKEN" \
             '__SWIFT_PWA__.invoke("app.icon.list").then(r => "supported=" + r.supported)')
@@ -314,6 +321,12 @@ jobs:
           fi
           echo "$OUT"
           echo "$OUT" | grep -q "E_EVAL_THREW.*notDefinedAnywhere"
+          # See the macOS job: the bar-region defaults (#359), which need
+          # WebKitGTK to take an adopted stylesheet.
+          OUT=$("$GITHUB_WORKSPACE/.build/debug/swift-pwa" drive eval --attach "$PORT" --token "$TOKEN" \
+            "[\"top-offset\", \"bottom-height\", \"right-width\"].map((n) => getComputedStyle(document.documentElement).getPropertyValue(\"--swiftpwa-bar-\" + n).trim()).join(\"|\")")
+          echo "$OUT"
+          echo "$OUT" | grep -q "0px|0px|0px"
           pkill -x BundleSmoke || true
       - name: Served <video> and <audio> play in the relocated AppImage
         # WebKitGTK's media player can't read the app's own scheme (#349), so
@@ -448,6 +461,13 @@ jobs:
             "typeof __SWIFT_PWA__" > /tmp/sim-out.txt
           cat /tmp/sim-out.txt
           grep -q object /tmp/sim-out.txt
+          # The bar-region properties (#359) resolve to a length: the
+          # safe-area inset, or UIKit's bar region on iOS 27.2 and later.
+          "$GITHUB_WORKSPACE/.build/debug/swift-pwa" drive eval --simulator \
+            "getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-top-offset').trim()" \
+            > /tmp/sim-out.txt
+          cat /tmp/sim-out.txt
+          grep -Eq '"[0-9.]+px"' /tmp/sim-out.txt
 
   # Keyboard, editing and drag against a *running* app — on demand
   # (workflow_dispatch) or weekly, not on every PR.

@@ -654,6 +654,89 @@ Until someone runs that end to end, it stays documented rather than
 implemented: an untested signing path is the shape of bug this project has paid
 for before.
 
+## Bar regions
+
+On iOS 27.2 and later the `--swiftpwa-bar-*` properties
+([javascript-api.md](javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui))
+carry UIKit's `UIView.LayoutRegion.bar(onEdge:)` for all four edges, read from
+the web view after every layout pass. A rotation, a fold, a window resize and a
+safe-area change all trigger a new reading. A change is sent to the open page
+and also installed as a document-start script, so the next document lays its
+bars out correctly on its first paint.
+
+The app has to be built with Xcode 27.2 or later. An older SDK has no
+`bar(onEdge:)`, so the reading compiles out and the page keeps the `env()`
+defaults. That also covers iOS 27.1, which has only the form that takes an
+extent. That form gives the insets along the edge, but its offset depends on
+the extent asked for. Measured on an iPhone Duo (unfolded, portrait, iOS
+27.2.1): UIKit centres a top bar on a line 48pt in from the edge and never puts
+it closer than 24pt. A 44pt bar gets 26, and anything 48pt or taller gets 24.
+The default form reports the region at the system's extent of 48, and the page
+centres its own bar in it, which gives the same position.
+
+Measured on an iPhone Duo, iOS 27.2.1. Start and end run left to right on the
+top and bottom edges and top to bottom on the sides; every extent was 48.
+
+| Posture (safe area T R B L) | Edge | Offset | Start | End |
+| --- | --- | --- | --- | --- |
+| Unfolded, portrait (82 0 34 0) | top | 24 | 16 | 144 |
+| | bottom | 24 | 16 | 16 |
+| | left | 24 | 82 | 34 |
+| | right | 24 | 82 | 34 |
+| Unfolded, landscape (0 84 34 0) | top | 24 | 16 | 84 |
+| | bottom | 24 | 16 | 84 |
+| | left | 24 | 16 | 34 |
+| | right | 24 | 124 | 34 |
+| Cover screen, portrait (0 84 34 0) | top | 24 | 2.3 | 84 |
+| | bottom | 24 | 2.3 | 84 |
+| | left | 24 | 17.3 | 34 |
+| | right | 24 | 174 | 34 |
+| Cover screen, landscape (0 0 34 84) | top | 24 | 84 | 17.3 |
+| | bottom | 24 | 84 | 17.3 |
+| | left | 24 | 82 | 34 |
+| | right | 24 | 17.3 | 34 |
+
+The status cluster accounts for the top bar's end inset of 144 in portrait,
+and for the right bar's start inset of 124 or 174 where the rail runs down the
+side. The cover screen's insets of 2.3 and 17.3 are what UIKit reports there.
+In portrait the side regions start below the whole 82pt rail: UIKit doesn't
+let a side bar into it.
+
+An iPad window in Stage Manager (iPad Pro 11-inch, iPadOS 27.2, a 907×870
+window) moves its bars clear of the window controls in the top-left corner. The
+top bar starts 66 in from the left. The left bar starts 75 down, 19.5 in from
+the edge, under the controls:
+
+| iPad window, Stage Manager (safe area 32 0 10 0) | Edge | Offset | Start | End |
+| --- | --- | --- | --- | --- |
+| | top | 32 | 66 | 9.5 |
+| | bottom | 10 | 9.5 | 9.5 |
+| | left | 19.5 | 75 | 10 |
+| | right | 0 | 32 | 10 |
+
+Every extent there is 44. The same app maximized has no controls in the way: the
+top region is 10.5 in from each end and the side regions are offset 0.
+
+The `--swiftpwa-corner-*-radius` properties come from a hidden view over the
+page whose corners are UIKit's concentric ones (`UICornerConfiguration`
+`.containerConcentric()`, iOS 26+), read with `effectiveRadius(corner:)`. That
+gives the display's radius on an iPhone and the window's own in an iPad window.
+Measured values:
+
+- **Duo, unfolded:** 55 at every corner.
+- **Duo cover screen:** 59 at the outer corners and 8 at the two beside the
+  hinge. The values follow the corners as the screen rotates, so a page can't
+  assume one radius.
+- **iPad Pro 11-inch:** the display's 35 when maximized, and the window's 32 in
+  Stage Manager.
+
+Check a posture with `Scripts/verify-ios-bar-regions.sh --team <id>` over USB.
+It places a 44pt bar on each edge with the documented recipe, plus a split top
+bar, and checks that each one sits where the properties say. It also reads the
+corner radii and saves a screenshot of the active display. Rotate or fold the
+device and run it again with `--no-build`. The app starts in portrait when it
+relaunches, so keep the device propped in the posture you want.
+
 ## Known limitations on iOS
 
 - **WebKit can lose a page's safe-area insets, and the runtime puts them

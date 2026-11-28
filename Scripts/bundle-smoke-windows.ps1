@@ -371,7 +371,11 @@ function Test-Drive([string]$Label, [string]$Exe) {
             # WebView2 completes a throwing script as if it returned null, so
             # this is the backend #351 was found on: the exception, not
             # "the page navigated".
-            @{ Script = "JSON.stringify({x: notDefinedAnywhere})"; Expect = "E_EVAL_THREW.*notDefinedAnywhere"; Fails = $true }
+            @{ Script = "JSON.stringify({x: notDefinedAnywhere})"; Expect = "E_EVAL_THREW.*notDefinedAnywhere"; Fails = $true },
+            # The bar-region properties (#359), set from an adopted sheet in
+            # bridge.js; they read empty without it. 0px: a desktop window has
+            # no safe-area insets and no system bar height or width.
+            @{ Script = "['top-offset', 'bottom-height', 'right-width'].map((n) => getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-' + n).trim()).join('|')"; Expect = "0px\|0px\|0px" }
         )
         foreach ($check in $checks) {
             $answer = (& $cli drive eval --attach $port --token $token $check.Script 2>&1 | ForEach-Object {

@@ -35,8 +35,7 @@
             self.adapter = adapter
             webView = adapter
 
-            let vc = UIViewController()
-            vc.view = adapter.webView
+            let vc = WebViewController(adapter: adapter)
             viewController = vc
             titleStorage = config.title
             vc.title = config.title

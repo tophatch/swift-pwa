@@ -102,6 +102,55 @@
             )
         }
 
+        /// The bar-region properties (#359) are set up by `bridge.js` from an
+        /// adopted stylesheet, which the oldest WebKitGTK we support has to
+        /// take: with no sheet every `var(--swiftpwa-bar-*)` is invalid and a
+        /// bar placed by one lands at `top: auto`.
+        @Test("the page gets the bar-region defaults")
+        func barRegionDefaults() throws {
+            let port = Int.random(in: 44000 ... 44999)
+            let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+                .appendingPathComponent("swift-pwa-bar-regions-\(port)")
+            try? FileManager.default.removeItem(at: dir)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try "<!doctype html><title>app</title>"
+                .write(to: dir.appendingPathComponent("a.html"), atomically: true, encoding: .utf8)
+
+            let server = serve(dir: dir, port: port)
+            Thread.sleep(forTimeInterval: 1.5)
+
+            initGTKForTesting()
+            installMainThreadHook()
+            let win = try GTKWindow(
+                config: WindowConfig(
+                    title: "bar-regions",
+                    size: Size(width: 640, height: 480),
+                    visibleOnLaunch: true,
+                    content: .remote(#require(URL(string: "http://127.0.0.1:\(port)/a.html")))
+                ),
+                app: GTKAppContext.shared
+            )
+            pumpMainContextForTesting(seconds: 4)
+            defer {
+                win.close()
+                server.terminate()
+                MainThread.resetHook()
+                try? FileManager.default.removeItem(at: dir)
+            }
+
+            #expect(
+                json(evaluate(win, "window.__SWIFT_PWA__ ? 'yes' : 'no'")) == "yes",
+                "the page never got bridge.js — the assertions below prove nothing"
+            )
+            let computed = "['bar-top-offset', 'bar-bottom-height', 'bar-right-width', 'bar-top-gap-left', " +
+                "'corner-top-left-radius'].map((n) => getComputedStyle(document.documentElement)" +
+                ".getPropertyValue('--swiftpwa-' + n).trim()).join(' ')"
+            #expect(json(evaluate(win, computed)) == "0px 0px 0px 50% 0px")
+            let declared = "document.adoptedStyleSheets.flatMap((s) => [...s.cssRules])" +
+                ".map((r) => r.style.getPropertyValue('--swiftpwa-bar-top-offset').trim()).join()"
+            #expect(json(evaluate(win, declared)) == "env(safe-area-inset-top)")
+        }
+
         private func serve(dir: URL, port: Int) -> Process {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")

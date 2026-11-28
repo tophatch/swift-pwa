@@ -97,6 +97,10 @@
                 window.center()
             }
             window.contentView = adapter.webView
+            // The page's corner radii (#359); macOS has no bar regions.
+            CornerRadii.installProbe(over: adapter.webView) { [weak adapter] corners in
+                adapter?.setGeometry(PageGeometry(bars: nil, corners: corners))
+            }
 
             // Native background before first paint: avoids the white flash
             // and colours the overscroll / rubber-band area. A light/dark pair

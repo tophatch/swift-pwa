@@ -982,7 +982,11 @@ clear of every cutout, and the properties keep their defaults.
 **Corner radii come from the screen's rounded corners** (Android 12+,
 `WindowInsets.getRoundedCorner`). A corner of the page gets the radius only
 when it reaches the screen's corner. In fullscreen that's all four; inside the
-system bars it's usually none.
+system bars it's usually none. The API reports the display's corners, not a
+window's. In split screen, a pop-up window, or a desktop-style window (DeX or
+Android's desktop windowing), the window's own rounded corners read `0px`
+unless the window happens to reach a display corner. That hasn't been measured
+on a device.
 
 ### Back, and an Activity that goes while the app stays
 

@@ -1189,9 +1189,9 @@ concentric radius is `max(0px, var(--swiftpwa-corner-top-left-radius) - inset)`.
 | iOS 27.2+ (app built with Xcode 27.2+) | UIKit's `UIView.LayoutRegion.bar(onEdge:)`, at the system's bar height | UIKit's concentric corners (iOS 26+) |
 | iOS before 27.2 | the `env()` defaults | UIKit's concentric corners on iOS 26; `0px` before |
 | Android, fullscreen | from the display cutouts Android declares, as below | the screen's rounded corners (Android 12+) |
-| Android, not fullscreen | the `env()` defaults | the same, `0px` where the page doesn't reach a corner |
+| Android, not fullscreen | the `env()` defaults | the same, `0px` where the page doesn't reach a display corner (a split-screen or desktop window's own corners aren't reported) |
 | macOS | the `env()` defaults | AppKit's concentric corners (macOS 27+, built with Xcode 27) |
-| Linux, Windows | the `env()` defaults | `0px` |
+| Linux, Windows | the `env()` defaults | `0px`: neither reports a window's radius |
 
 The defaults are the matching `env(safe-area-inset-*)` for each offset and
 inset, and `0px` for each height and width. The engine keeps them current

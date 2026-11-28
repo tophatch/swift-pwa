@@ -637,6 +637,10 @@ box has, and the `bundle-smoke-linux` CI job runs them against an AppImage.
 
 ## Known limitations on Linux
 
+**Corner radii read `0px`** ([javascript-api.md](javascript-api.md#corner-radii)). Whether a window has rounded corners,
+and how round, is up to the GTK theme and the window manager or compositor,
+and neither tells the app. This is the same on GTK3 and GTK4.
+
 **Media in a subframe isn't routed.** `bridge.js` runs in the top frame only,
 so a `<video>` inside a same-origin `<iframe>` that points at a served file
 still fails as described above. Put the player in the top document, or give

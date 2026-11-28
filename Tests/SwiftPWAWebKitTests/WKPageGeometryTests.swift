@@ -289,6 +289,42 @@
             #expect(adapter.webView.configuration.userContentController.userScripts.count == 1)
         }
 
+        /// The macOS corner probe in a real titled window, as `MacWindow` installs
+        /// it. Only on macOS 27 with the macOS 27 SDK (Swift 6.4): before that
+        /// AppKit has no concentric corners and the probe compiles out, which is
+        /// also why CI's macOS 15 runners never reach this.
+        @Test(
+            "on macOS 27 the corner probe reads the window's radius at the bottom, none under the title bar",
+            .enabled(if: ProcessInfo.processInfo.isOperatingSystemAtLeast(
+                OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
+            ))
+        )
+        func macCornerProbe() async throws {
+            #if compiler(>=6.4)
+                let adapter = try WKWebViewAdapter()
+                let window = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: 480, height: 360),
+                    styleMask: [.titled, .closable, .resizable],
+                    backing: .buffered,
+                    defer: false
+                )
+                window.isReleasedWhenClosed = false
+                window.contentView = adapter.webView
+                var reported: CornerRadii?
+                CornerRadii.installProbe(over: adapter.webView) { reported = $0 }
+                window.orderFront(nil)
+                defer { window.orderOut(nil) }
+                for _ in 0 ..< 150 where (reported?.bottomLeft ?? 0) == 0 {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                let radii = try #require(reported, "the probe never reported")
+                // Top and bottom must differ, or the probe could be reporting
+                // one constant whatever the window looks like.
+                #expect(radii.topLeft == 0 && radii.topRight == 0)
+                #expect(radii.bottomLeft > 0 && radii.bottomRight == radii.bottomLeft)
+            #endif
+        }
+
         @Test("the push script names every edge, side and corner bridge.js reads")
         func script() {
             let corners = CornerRadii(topLeft: 1, topRight: 2, bottomRight: 3, bottomLeft: 4)

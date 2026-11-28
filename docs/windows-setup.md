@@ -965,6 +965,15 @@ Menus measured on Windows 11 x64 and arm64.
 
 ## Known limitations (Windows-specific)
 
+**Corner radii read `0px`** ([javascript-api.md](javascript-api.md#corner-radii)). Windows 11 rounds a window's corners
+unless it is maximized, snapped or fullscreen, but no API reports the radius,
+only the app's corner preference (`DWMWA_WINDOW_CORNER_PREFERENCE`). Rather
+than hard-code Windows' current radius, which could silently go wrong on a
+build that changes it, the runtime reports what it can actually read, which is
+nothing. A page that wants to follow the corner can assume Windows 11's 8px at
+the bottom corners of a restored window. The top corners sit under the title
+bar either way.
+
 **App icon styles are the MSIX taskbar logo only, and there are no alternate
 icons.** A dark taskbar shows the `dark` art from an MSIX; the portable
 `.exe` embeds one icon, the `light` art. Windows has no tinted style, and no

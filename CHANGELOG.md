@@ -137,8 +137,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen's rounded corners on Android 12+. Everywhere else they are `0px`.
 
   Measured on the Duo unfolded and on its cover screen, in both orientations,
-  on the Fold8 and the Tab S12 Ultra, and on macOS 27.2. An iPad window in
-  Stage Manager hasn't been measured yet. `Scripts/verify-ios-bar-regions.sh`
+  on an iPad window in Stage Manager (the bars move clear of the window
+  controls; corners 32), on the Fold8 and the Tab S12 Ultra, and on
+  macOS 27.2. `Scripts/verify-ios-bar-regions.sh`
   checks a posture on an iOS device. Detail:
   [docs/javascript-api.md](docs/javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui).
 

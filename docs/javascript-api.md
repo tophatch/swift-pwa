@@ -1226,7 +1226,8 @@ The 27.1 form of the API takes a height and, for a bar under 48pt, gives a
 different offset. Reporting the region at the system height and centring in it
 reproduces that. On the cover screen, in portrait, the right region is the rail
 below the status cluster: offset 24, from y 174 down to the home indicator. The
-Duo's corner radius is 55. See [ios-setup.md](ios-setup.md#bar-regions) for
+Duo's corner radius is 55. In an iPad window in Stage Manager the bars move
+clear of the window controls. See [ios-setup.md](ios-setup.md#bar-regions) for
 every posture measured.
 
 The properties live in a stylesheet the runtime adopts at document start

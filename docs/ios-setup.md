@@ -693,22 +693,49 @@ top and bottom edges and top to bottom on the sides; every extent was 48.
 | | right | 24 | 174 | 34 |
 | Cover screen, landscape (0 0 34 84) | top | 24 | 84 | 17.3 |
 | | bottom | 24 | 84 | 17.3 |
+| | left | 24 | 82 | 34 |
+| | right | 24 | 17.3 | 34 |
 
 The status cluster accounts for the top bar's end inset of 144 in portrait,
 and for the right bar's start inset of 124 or 174 where the rail runs down the
 side. The cover screen's insets of 2.3 and 17.3 are what UIKit reports there.
 In portrait the side regions start below the whole 82pt rail: UIKit doesn't
-let a side bar into it. Not measured yet: the side edges in cover landscape,
-and an iPad window in Stage Manager (where the window controls sit in the
-top-left corner). The `--swiftpwa-corner-*-radius` properties come from a hidden view over the
+let a side bar into it.
+
+An iPad window in Stage Manager (iPad Pro 11-inch, iPadOS 27.2, a 907×870
+window) moves its bars clear of the window controls in the top-left corner. The
+top bar starts 66 in from the left. The left bar starts 75 down, 19.5 in from
+the edge, under the controls:
+
+| iPad window, Stage Manager (safe area 32 0 10 0) | Edge | Offset | Start | End |
+| --- | --- | --- | --- | --- |
+| | top | 32 | 66 | 9.5 |
+| | bottom | 10 | 9.5 | 9.5 |
+| | left | 19.5 | 75 | 10 |
+| | right | 0 | 32 | 10 |
+
+Every extent there is 44. The same app maximized has no controls in the way: the
+top region is 10.5 in from each end and the side regions are offset 0.
+
+The `--swiftpwa-corner-*-radius` properties come from a hidden view over the
 page whose corners are UIKit's concentric ones (`UICornerConfiguration`
 `.containerConcentric()`, iOS 26+), read with `effectiveRadius(corner:)`. That
 gives the display's radius on an iPhone and the window's own in an iPad window.
-On the Duo, unfolded and in landscape, all four read 55. Check a posture with
-`Scripts/verify-ios-bar-regions.sh --team <id>` over USB. It places a 44pt bar
-on each edge with the documented recipe, checks that each bar sits where the
-properties say, and saves a screenshot of the active display. Rotate or fold
-the device and run it again with `--no-build`.
+Measured values:
+
+- **Duo, unfolded:** 55 at every corner.
+- **Duo cover screen:** 59 at the outer corners and 8 at the two beside the
+  hinge. The values follow the corners as the screen rotates, so a page can't
+  assume one radius.
+- **iPad Pro 11-inch:** the display's 35 when maximized, and the window's 32 in
+  Stage Manager.
+
+Check a posture with `Scripts/verify-ios-bar-regions.sh --team <id>` over USB.
+It places a 44pt bar on each edge with the documented recipe, plus a split top
+bar, and checks that each one sits where the properties say. It also reads the
+corner radii and saves a screenshot of the active display. Rotate or fold the
+device and run it again with `--no-build`. The app starts in portrait when it
+relaunches, so keep the device propped in the posture you want.
 
 ## Known limitations on iOS
 

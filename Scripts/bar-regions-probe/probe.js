@@ -4,8 +4,14 @@
 window.barProbe = () => {
     const root = getComputedStyle(document.documentElement);
     const props = {};
-    for (const edge of ["top", "bottom"]) {
-        for (const side of ["offset", "left", "right", "height"]) {
+    const edges = {
+        top: ["offset", "left", "right", "height"],
+        bottom: ["offset", "left", "right", "height"],
+        left: ["offset", "top", "bottom", "width"],
+        right: ["offset", "top", "bottom", "width"],
+    };
+    for (const [edge, sides] of Object.entries(edges)) {
+        for (const side of sides) {
             props[edge + "-" + side] = root.getPropertyValue("--swiftpwa-bar-" + edge + "-" + side).trim();
         }
     }
@@ -21,7 +27,7 @@ window.barProbe = () => {
         return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
     };
     return {
-        props, safe, top: rect("top"), bottom: rect("bottom"),
+        props, safe, top: rect("top"), bottom: rect("bottom"), left: rect("left"), right: rect("right"),
         viewport: [innerWidth, innerHeight],
     };
 };

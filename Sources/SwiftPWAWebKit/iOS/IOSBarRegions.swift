@@ -32,16 +32,16 @@
     }
 
     extension BarRegions {
-        /// UIKit's bar layout regions for `view`'s top and bottom edges, at
-        /// the system's own bar height, or `nil` where this iOS, or the SDK
-        /// this was built with, has none.
+        /// UIKit's bar layout regions for each of `view`'s edges, at the
+        /// system's own bar extent, or `nil` where this iOS, or the SDK this
+        /// was built with, has none.
         ///
-        /// The default-height `bar(onEdge:)` rather than the 27.1 form that
-        /// takes one: the offset depends on the height asked for. On an iPhone
-        /// Duo UIKit centres the bar on a line 48pt in from the edge, never
+        /// The default-extent `bar(onEdge:)` rather than the 27.1 form that
+        /// takes one: the offset depends on the extent asked for. On an iPhone
+        /// Duo UIKit centres a top bar on a line 48pt in from the edge, never
         /// closer to it than 24pt — 26 for a 44pt bar, 24 for 48pt or more —
         /// while the side insets stay put. The page gets the region at the
-        /// system height and centres a shorter bar in it, which lands where
+        /// system extent and centres a thinner bar in it, which lands where
         /// UIKit would have put that bar.
         ///
         /// Swift can't test the SDK version, so the compiler stands in for it:
@@ -51,21 +51,36 @@
         static func read(from view: UIView) -> BarRegions? {
             #if compiler(>=6.4.2)
                 if #available(iOS 27.2, *) {
-                    let height = view.bounds.height
-                    let top = view.edgeInsets(for: .bar(onEdge: UIRectEdge.top))
-                    let bottom = view.edgeInsets(for: .bar(onEdge: UIRectEdge.bottom))
+                    let size = view.bounds.size
+                    func region(_ edge: UIRectEdge) -> UIEdgeInsets {
+                        view.edgeInsets(for: .bar(onEdge: edge))
+                    }
+                    let top = region(.top), bottom = region(.bottom)
+                    let left = region(.left), right = region(.right)
                     return BarRegions(
                         top: Edge(
                             offset: top.top,
-                            left: top.left,
-                            right: top.right,
-                            height: height - top.top - top.bottom
+                            start: top.left,
+                            end: top.right,
+                            extent: size.height - top.top - top.bottom
                         ),
                         bottom: Edge(
                             offset: bottom.bottom,
-                            left: bottom.left,
-                            right: bottom.right,
-                            height: height - bottom.top - bottom.bottom
+                            start: bottom.left,
+                            end: bottom.right,
+                            extent: size.height - bottom.top - bottom.bottom
+                        ),
+                        left: Edge(
+                            offset: left.left,
+                            start: left.top,
+                            end: left.bottom,
+                            extent: size.width - left.left - left.right
+                        ),
+                        right: Edge(
+                            offset: right.right,
+                            start: right.top,
+                            end: right.bottom,
+                            extent: size.width - right.left - right.right
                         )
                     )
                 }

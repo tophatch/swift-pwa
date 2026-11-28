@@ -242,23 +242,32 @@
 
     // --- Bar regions (#359) ------------------------------------------------
     //
-    // Where the page's own top and bottom bars can sit clear of system UI, as
-    // custom properties on the root: per edge, the bar's offset from that
-    // edge, its left and right insets, and the system's bar height there.
+    // Where the page's own bars can sit clear of system UI, as custom
+    // properties on the root. Per edge: the bar's offset from that edge, its
+    // insets at either end along it (`-left`/`-right` for the top and bottom
+    // bars, `-top`/`-bottom` for the side ones), and the system's bar extent
+    // there (`-height`, or `-width` for a side bar).
     // `env(safe-area-inset-*)` is one band per edge; when system UI covers
     // only part of an edge (the iPhone Duo's rail, with the status cluster in
     // one corner) a bar can sit beside it, inside the band. The backend that
     // knows that region sends it through `__setBarRegions`; everywhere else
-    // the offset and insets hold the matching `env()` token and the height is
+    // the offset and insets hold the matching `env()` token and the extent is
     // 0px, so a page reads one set of names on every platform and the engine
-    // keeps the fallback current itself. A page centres a shorter bar in the
-    // region with `max(0px, (height - bar) / 2)`, which is nothing where the
-    // height is 0px.
+    // keeps the fallback current itself. A page centres a thinner bar in the
+    // region with `max(0px, (extent - bar) / 2)`, which is nothing where the
+    // extent is 0px.
     //
     // An adopted sheet rather than an inline style on <html>: the page owns
     // that attribute, and a page that sets its root's `style` would wipe the
     // properties with it.
-    const BAR_EDGES = ["top", "bottom"];
+
+    // Per edge: the names of its start inset, end inset and extent.
+    const BAR_EDGES = {
+        top: ["left", "right", "height"],
+        bottom: ["left", "right", "height"],
+        left: ["top", "bottom", "width"],
+        right: ["top", "bottom", "width"],
+    };
     let barSheet = null;
     if (IS_TOP && typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in document) {
         barSheet = new CSSStyleSheet();
@@ -268,18 +277,19 @@
 
     function barRegionsCSS(regions) {
         const rules = [];
-        for (const edge of BAR_EDGES) {
+        for (const [edge, [start, end, extent]] of Object.entries(BAR_EDGES)) {
             const region = regions && regions[edge];
-            const value = (side, fallback) => region ? region[side] + "px" : "env(safe-area-inset-" + fallback + ")";
-            rules.push("--swiftpwa-bar-" + edge + "-offset:" + value("offset", edge));
-            rules.push("--swiftpwa-bar-" + edge + "-left:" + value("left", "left"));
-            rules.push("--swiftpwa-bar-" + edge + "-right:" + value("right", "right"));
-            rules.push("--swiftpwa-bar-" + edge + "-height:" + (region ? region.height + "px" : "0px"));
+            const inset = (key, side) => region ? region[key] + "px" : "env(safe-area-inset-" + side + ")";
+            const prefix = "--swiftpwa-bar-" + edge + "-";
+            rules.push(prefix + "offset:" + inset("offset", edge));
+            rules.push(prefix + start + ":" + inset("start", start));
+            rules.push(prefix + end + ":" + inset("end", end));
+            rules.push(prefix + extent + ":" + (region ? region.extent + "px" : "0px"));
         }
         return ":root{" + rules.join(";") + "}";
     }
 
-    // `regions` is `{top: {offset, left, right, height}, bottom: {…}}` in CSS px, or
+    // `regions` is `{top, bottom, left, right}`, each `{offset, start, end, extent}` in CSS px, or
     // null to go back to the `env()` defaults.
     function setBarRegions(regions) {
         if (!barSheet) return;

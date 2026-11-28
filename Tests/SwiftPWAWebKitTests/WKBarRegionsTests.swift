@@ -11,13 +11,19 @@
     @Suite("Bar regions")
     @MainActor
     struct WKBarRegionsTests {
-        private static let names = ["top", "bottom"].flatMap { edge in
-            ["offset", "left", "right", "height"].map { "--swiftpwa-bar-\(edge)-\($0)" }
-        }
+        private static let names = [
+            ("top", ["offset", "left", "right", "height"]),
+            ("bottom", ["offset", "left", "right", "height"]),
+            ("left", ["offset", "top", "bottom", "width"]),
+            ("right", ["offset", "top", "bottom", "width"])
+        ].flatMap { edge, sides in sides.map { "--swiftpwa-bar-\(edge)-\($0)" } }
 
+        /// Distinct numbers in every slot, so a start/end or edge mix-up shows.
         private static let duo = BarRegions(
-            top: .init(offset: 24, left: 16, right: 144, height: 48),
-            bottom: .init(offset: 24, left: 16, right: 16, height: 48)
+            top: .init(offset: 24, start: 16, end: 144, extent: 48),
+            bottom: .init(offset: 25, start: 17, end: 18, extent: 49),
+            left: .init(offset: 2, start: 30, end: 31, extent: 0),
+            right: .init(offset: 20, start: 92, end: 40, extent: 44)
         )
 
         private func load(_ adapter: WKWebViewAdapter, marker: String, htmlAttributes: String = "") async throws {
@@ -58,7 +64,15 @@
             "--swiftpwa-bar-bottom-offset": "env(safe-area-inset-bottom)",
             "--swiftpwa-bar-bottom-left": "env(safe-area-inset-left)",
             "--swiftpwa-bar-bottom-right": "env(safe-area-inset-right)",
-            "--swiftpwa-bar-bottom-height": "0px"
+            "--swiftpwa-bar-bottom-height": "0px",
+            "--swiftpwa-bar-left-offset": "env(safe-area-inset-left)",
+            "--swiftpwa-bar-left-top": "env(safe-area-inset-top)",
+            "--swiftpwa-bar-left-bottom": "env(safe-area-inset-bottom)",
+            "--swiftpwa-bar-left-width": "0px",
+            "--swiftpwa-bar-right-offset": "env(safe-area-inset-right)",
+            "--swiftpwa-bar-right-top": "env(safe-area-inset-top)",
+            "--swiftpwa-bar-right-bottom": "env(safe-area-inset-bottom)",
+            "--swiftpwa-bar-right-width": "0px"
         ]
 
         /// The values the runtime's own sheet declares, before resolution.
@@ -79,10 +93,18 @@
             "--swiftpwa-bar-top-left": "16px",
             "--swiftpwa-bar-top-right": "144px",
             "--swiftpwa-bar-top-height": "48px",
-            "--swiftpwa-bar-bottom-offset": "24px",
-            "--swiftpwa-bar-bottom-left": "16px",
-            "--swiftpwa-bar-bottom-right": "16px",
-            "--swiftpwa-bar-bottom-height": "48px"
+            "--swiftpwa-bar-bottom-offset": "25px",
+            "--swiftpwa-bar-bottom-left": "17px",
+            "--swiftpwa-bar-bottom-right": "18px",
+            "--swiftpwa-bar-bottom-height": "49px",
+            "--swiftpwa-bar-left-offset": "2px",
+            "--swiftpwa-bar-left-top": "30px",
+            "--swiftpwa-bar-left-bottom": "31px",
+            "--swiftpwa-bar-left-width": "0px",
+            "--swiftpwa-bar-right-offset": "20px",
+            "--swiftpwa-bar-right-top": "92px",
+            "--swiftpwa-bar-right-bottom": "40px",
+            "--swiftpwa-bar-right-width": "44px"
         ]
 
         @Test("a page with no bar regions reads the safe-area insets through every property")
@@ -170,8 +192,10 @@
         @Test("the push script names every edge and side bridge.js reads")
         func script() {
             #expect(BarRegions.script(Self.duo) == "globalThis.__SWIFT_PWA__ && globalThis.__SWIFT_PWA__"
-                + ".__setBarRegions({top:{offset:24.0,left:16.0,right:144.0,height:48.0},"
-                + "bottom:{offset:24.0,left:16.0,right:16.0,height:48.0}});")
+                + ".__setBarRegions({top:{offset:24.0,start:16.0,end:144.0,extent:48.0},"
+                + "bottom:{offset:25.0,start:17.0,end:18.0,extent:49.0},"
+                + "left:{offset:2.0,start:30.0,end:31.0,extent:0.0},"
+                + "right:{offset:20.0,start:92.0,end:40.0,extent:44.0}});")
             #expect(BarRegions.script(nil) == "globalThis.__SWIFT_PWA__ && globalThis.__SWIFT_PWA__"
                 + ".__setBarRegions(null);")
         }

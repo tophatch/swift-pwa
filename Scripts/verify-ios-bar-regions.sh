@@ -126,29 +126,47 @@ if failures:
     sys.exit(1)
 
 bar = 44
-uikit = values["top-height"] > 0 or values["bottom-height"] > 0
+uikit = any(values[f"{edge}-{extent}"] > 0 for edge, extent in
+            [("top", "height"), ("bottom", "height"), ("left", "width"), ("right", "width")])
+safe_top, safe_right, safe_bottom, safe_left = safe
 if uikit:
     print("UIKit bar regions are in use (iOS 27.2 or later)")
 else:
     print("no bar regions on this iOS: the properties must be the safe-area insets")
-    check([values["top-offset"], values["top-right"], values["bottom-offset"], values["top-left"]]
-          == [safe[0], safe[1], safe[2], safe[3]], "the properties equal the safe-area insets")
+    expected = {
+        "top-offset": safe_top, "top-left": safe_left, "top-right": safe_right,
+        "bottom-offset": safe_bottom, "bottom-left": safe_left, "bottom-right": safe_right,
+        "left-offset": safe_left, "left-top": safe_top, "left-bottom": safe_bottom,
+        "right-offset": safe_right, "right-top": safe_top, "right-bottom": safe_bottom,
+    }
+    check(all(values[name] == value for name, value in expected.items()), "the properties equal the safe-area insets")
 
 def close(a, b):
     return abs(a - b) < 0.6
 
+def centred(edge, extent):
+    return values[f"{edge}-offset"] + max(0, (values[f"{edge}-{extent}"] - bar) / 2)
+
 top_x, top_y, top_w, _ = report["top"]
-expect_y = values["top-offset"] + max(0, (values["top-height"] - bar) / 2)
-check(close(top_y, expect_y), f"the top bar sits at y {top_y} (expected {expect_y})")
+check(close(top_y, centred("top", "height")), f"the top bar sits at y {top_y} (expected {centred('top', 'height')})")
 check(close(top_x, values["top-left"]) and close(width - top_x - top_w, values["top-right"]),
       f"the top bar spans x {top_x}–{top_x + top_w} of {width} "
       f"(insets {values['top-left']} / {values['top-right']})")
 bottom_x, bottom_y, bottom_w, bottom_h = report["bottom"]
-expect_gap = values["bottom-offset"] + max(0, (values["bottom-height"] - bar) / 2)
-check(close(height - bottom_y - bottom_h, expect_gap),
-      f"the bottom bar sits {height - bottom_y - bottom_h} from the bottom edge (expected {expect_gap})")
+check(close(height - bottom_y - bottom_h, centred("bottom", "height")),
+      f"the bottom bar sits {height - bottom_y - bottom_h} from the bottom edge "
+      f"(expected {centred('bottom', 'height')})")
 check(close(bottom_x, values["bottom-left"]) and close(width - bottom_x - bottom_w, values["bottom-right"]),
       f"the bottom bar spans x {bottom_x}–{bottom_x + bottom_w} of {width}")
+left_x, left_y, _, left_h = report["left"]
+check(close(left_x, centred("left", "width")), f"the left bar sits at x {left_x} (expected {centred('left', 'width')})")
+check(close(left_y, values["left-top"]) and close(height - left_y - left_h, values["left-bottom"]),
+      f"the left bar spans y {left_y}–{left_y + left_h} of {height}")
+right_x, right_y, right_w, right_h = report["right"]
+check(close(width - right_x - right_w, centred("right", "width")),
+      f"the right bar sits {width - right_x - right_w} from the right edge (expected {centred('right', 'width')})")
+check(close(right_y, values["right-top"]) and close(height - right_y - right_h, values["right-bottom"]),
+      f"the right bar spans y {right_y}–{right_y + right_h} of {height}")
 if uikit and values["top-offset"] < safe[0]:
     print(f"note: the top bar sits inside the {safe[0]}px safe-area band, beside the system UI")
 sys.exit(1 if failures else 0)

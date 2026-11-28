@@ -12,6 +12,9 @@
   .band { position: fixed; left: 0; right: 0; background: #ffd9d9; }
   .band.top { top: 0; height: env(safe-area-inset-top); }
   .band.bottom { bottom: 0; height: env(safe-area-inset-bottom); }
+  .band.left, .band.right { top: 0; bottom: 0; }
+  .band.left { left: 0; right: auto; width: env(safe-area-inset-left); }
+  .band.right { right: 0; left: auto; width: env(safe-area-inset-right); }
   /* The page's own bars, placed by the bar-region properties alone. */
   .bar { position: fixed; height: 44px; box-sizing: border-box; display: flex; align-items: center;
          padding: 0 12px; background: #1f5fd6; color: #fff; border-radius: 10px; }
@@ -19,13 +22,25 @@
              left: var(--swiftpwa-bar-top-left); right: var(--swiftpwa-bar-top-right); }
   .bar.bottom { bottom: calc(var(--swiftpwa-bar-bottom-offset) + max(0px, (var(--swiftpwa-bar-bottom-height) - 44px) / 2));
                 left: var(--swiftpwa-bar-bottom-left); right: var(--swiftpwa-bar-bottom-right); }
-  main { padding: calc(env(safe-area-inset-top) + 72px) 20px; }
+  /* Side bars: a translucent green, since they can cross the top and
+     bottom bars where the regions overlap. */
+  .bar.side { width: 44px; height: auto; padding: 0; justify-content: center; background: #1f9d55cc;
+              writing-mode: vertical-rl; }
+  .bar.left { left: calc(var(--swiftpwa-bar-left-offset) + max(0px, (var(--swiftpwa-bar-left-width) - 44px) / 2));
+              top: var(--swiftpwa-bar-left-top); bottom: var(--swiftpwa-bar-left-bottom); }
+  .bar.right { right: calc(var(--swiftpwa-bar-right-offset) + max(0px, (var(--swiftpwa-bar-right-width) - 44px) / 2));
+               top: var(--swiftpwa-bar-right-top); bottom: var(--swiftpwa-bar-right-bottom); }
+  main { padding: calc(env(safe-area-inset-top) + 72px) calc(env(safe-area-inset-right) + 64px)
+                 0 calc(env(safe-area-inset-left) + 64px); }
+  pre { font-size: 11px; }
 </style>
 </head>
 <body>
-  <div class="band top"></div><div class="band bottom"></div>
+  <div class="band top"></div><div class="band bottom"></div><div class="band left"></div><div class="band right"></div>
   <header class="bar top" id="top">Top bar</header>
   <footer class="bar bottom" id="bottom">Bottom bar</footer>
+  <nav class="bar side left" id="left">Left</nav>
+  <nav class="bar side right" id="right">Right</nav>
   <main><pre id="out"></pre></main>
   <script src="probe.js"></script>
 </body>

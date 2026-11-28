@@ -1089,8 +1089,12 @@ On an iPhone Duo, unfolded, the top inset is an 82pt rail with the status
 cluster in its right-hand corner. A header placed with `env()` alone has to sit
 below all 82pt, even though most of the rail is empty.
 
-The runtime keeps eight custom properties current on the root, through rotation,
-folding and window resizes:
+The same goes for the sides. In landscape, and on the Duo's cover screen, the
+rail runs down one side with the status cluster at its top, and a vertical
+toolbar can sit in the rail below it.
+
+The runtime keeps four properties per edge current on the root, through
+rotation, folding and window resizes:
 
 | Property | Meaning |
 | --- | --- |
@@ -1100,8 +1104,14 @@ folding and window resizes:
 | `--swiftpwa-bar-bottom-offset` | the bottom bar's distance from the bottom edge |
 | `--swiftpwa-bar-bottom-left` / `-right` | its insets from the left and right edges |
 | `--swiftpwa-bar-bottom-height` | the system's bar height there, or `0px` |
+| `--swiftpwa-bar-left-offset` | a left-hand bar's distance from the left edge |
+| `--swiftpwa-bar-left-top` / `-bottom` | its insets from the top and bottom edges |
+| `--swiftpwa-bar-left-width` | the system's bar width there, or `0px` |
+| `--swiftpwa-bar-right-offset` | a right-hand bar's distance from the right edge |
+| `--swiftpwa-bar-right-top` / `-bottom` | its insets from the top and bottom edges |
+| `--swiftpwa-bar-right-width` | the system's bar width there, or `0px` |
 
-Place a bar with them, and centre one shorter than the system's height:
+Place a bar with them, and centre one thinner than the system's bar:
 
 ```css
 header {
@@ -1111,10 +1121,23 @@ header {
   left: var(--swiftpwa-bar-top-left);
   right: var(--swiftpwa-bar-top-right);
 }
+
+nav.tools {
+  position: fixed;
+  width: 44px;
+  right: calc(var(--swiftpwa-bar-right-offset) + max(0px, (var(--swiftpwa-bar-right-width) - 44px) / 2));
+  top: var(--swiftpwa-bar-right-top);
+  bottom: var(--swiftpwa-bar-right-bottom);
+}
 ```
 
-The `max()` matters. Where no bar region is known the height is `0px`, and
-without the `max()` the bar would move up by half its own height.
+The `max()` matters. Where no bar region is known the height or width is
+`0px`, and without the `max()` the bar would move outward by half its own
+thickness.
+
+Every edge has a region in every posture, and regions on neighbouring edges
+overlap at the corners. Which bars a layout uses, and which one gives way where
+two meet, is the page's decision.
 
 **Where the values come from:**
 
@@ -1124,19 +1147,21 @@ without the `max()` the bar would move up by half its own height.
 | iOS before 27.2 | the `env()` defaults below |
 | macOS, Linux, Windows, Android | the `env()` defaults below |
 
-The defaults are each edge's `env(safe-area-inset-*)` (offset, left, right) and
-`0px` (height). The engine keeps them current itself, so a page can use these
-names everywhere with no fallback of its own. A desktop window draws its
-titlebar outside the page, and Android fits the page inside the system bars, so
-on those platforms all of the defaults are `0px`.
+The defaults are the matching `env(safe-area-inset-*)` for each offset and
+inset, and `0px` for each height and width. The engine keeps them current
+itself, so a page can use these names everywhere with no fallback of its own. A
+desktop window draws its titlebar outside the page, and Android fits the page
+inside the system bars, so on those platforms all of the defaults are `0px`.
+Checked on a Galaxy Z Fold8 (Android 17).
 
 On an iPhone Duo, unfolded and in portrait, the top region is offset 24, left 16,
 right 144 and height 48. A 44px bar lands at y 26, from x 16 to 525: beside the
 status cluster and centred on it, where UIKit would place a 44pt bar of its own.
 The 27.1 form of the API takes a height and, for a bar under 48pt, gives a
 different offset. Reporting the region at the system height and centring in it
-reproduces that. See [ios-setup.md](ios-setup.md#bar-regions) for what has been
-measured.
+reproduces that. On the cover screen, in portrait, the right region is the rail below the status
+cluster: offset 24, from y 174 down to the home indicator. See
+[ios-setup.md](ios-setup.md#bar-regions) for every posture measured.
 
 The properties live in a stylesheet the runtime adopts at document start
 (`document.adoptedStyleSheets`), not in your markup, and they are present

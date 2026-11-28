@@ -658,34 +658,50 @@ for before.
 
 On iOS 27.2 and later the `--swiftpwa-bar-*` properties
 ([javascript-api.md](javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui))
-carry UIKit's `UIView.LayoutRegion.bar(onEdge:)` for the top and bottom edges,
-read from the web view after every layout pass. A rotation, a fold, a window
-resize and a safe-area change all trigger a new reading. A change is sent to
-the open page and also installed as a document-start script, so the next
-document lays its bars out correctly on its first paint.
+carry UIKit's `UIView.LayoutRegion.bar(onEdge:)` for all four edges, read from
+the web view after every layout pass. A rotation, a fold, a window resize and a
+safe-area change all trigger a new reading. A change is sent to the open page
+and also installed as a document-start script, so the next document lays its
+bars out correctly on its first paint.
 
 The app has to be built with Xcode 27.2 or later. An older SDK has no
 `bar(onEdge:)`, so the reading compiles out and the page keeps the `env()`
 defaults. That also covers iOS 27.1, which has only the form that takes an
-extent. That form gives the left and right insets, but its offset depends on the
-height asked for. Measured on an iPhone Duo (unfolded, portrait, iOS 27.2.1):
-UIKit centres the bar on a line 48pt in from the edge and never puts it closer
-than 24pt. A 44pt bar gets 26, and anything 48pt or taller gets 24. The default
-form reports the region at the system's height of 48, and the page centres its
-own bar in it, which gives the same position.
+extent. That form gives the insets along the edge, but its offset depends on
+the extent asked for. Measured on an iPhone Duo (unfolded, portrait, iOS
+27.2.1): UIKit centres a top bar on a line 48pt in from the edge and never puts
+it closer than 24pt. A 44pt bar gets 26, and anything 48pt or taller gets 24.
+The default form reports the region at the system's extent of 48, and the page
+centres its own bar in it, which gives the same position.
 
-| iPhone Duo, unfolded, portrait | Offset | Left | Right | Height |
+Measured on an iPhone Duo, iOS 27.2.1. Start and end run left to right on the
+top and bottom edges and top to bottom on the sides; every extent was 48.
+
+| Posture (safe area T R B L) | Edge | Offset | Start | End |
 | --- | --- | --- | --- | --- |
-| Top (safe-area inset 82) | 24 | 16 | 144 | 48 |
-| Bottom (safe-area inset 34) | 24 | 16 | 16 | 48 |
+| Unfolded, portrait (82 0 34 0) | top | 24 | 16 | 144 |
+| | bottom | 24 | 16 | 16 |
+| Unfolded, landscape (0 84 34 0) | top | 24 | 16 | 84 |
+| | bottom | 24 | 16 | 84 |
+| | left | 24 | 16 | 34 |
+| | right | 24 | 124 | 34 |
+| Cover screen, portrait (0 84 34 0) | top | 24 | 2.3 | 84 |
+| | bottom | 24 | 2.3 | 84 |
+| | left | 24 | 17.3 | 34 |
+| | right | 24 | 174 | 34 |
+| Cover screen, landscape (0 0 34 84) | top | 24 | 84 | 17.3 |
+| | bottom | 24 | 84 | 17.3 |
 
-The top bar's right inset of 144 is the status cluster. Not measured yet: the
-Duo in landscape and on its cover screen, and an iPad window in Stage Manager
-(where the window controls sit in the top-left corner). Check a posture with
+The status cluster accounts for the top bar's end inset of 144 in portrait,
+and for the right bar's start inset of 124 or 174 where the rail runs down the
+side. The cover screen's insets of 2.3 and 17.3 are what UIKit reports there.
+Not measured yet: the side edges in unfolded portrait and in cover landscape,
+and an iPad window in Stage Manager (where the window controls sit in the
+top-left corner). Check a posture with
 `Scripts/verify-ios-bar-regions.sh --team <id>` over USB. It places a 44pt bar
-with the documented recipe, checks that the bar sits where the properties say,
-and saves a screenshot of the active display. Rotate or fold the device and run
-it again with `--no-build`.
+on each edge with the documented recipe, checks that each bar sits where the
+properties say, and saves a screenshot of the active display. Rotate or fold
+the device and run it again with `--no-build`.
 
 ## Known limitations on iOS
 

@@ -3,31 +3,39 @@
     import SwiftPWACore
     import WebKit
 
-    /// Where the page's own top and bottom bars can sit clear of system UI
-    /// (#359), in points: per edge, the bar's offset from that edge, its left
-    /// and right insets, and the system's bar height there.
+    /// Where the page's own bars can sit clear of system UI (#359), in points,
+    /// on each of the four edges: the bar's offset from that edge, its insets
+    /// at either end along the edge, and the system's bar extent there.
     ///
-    /// `bridge.js` turns it into the `--swiftpwa-bar-*` custom properties.
-    /// Only iOS has a source for it (UIKit's bar layout regions); everywhere
-    /// else the properties keep their `env(safe-area-inset-*)` defaults.
+    /// `start` and `end` run left to right on the top and bottom edges and top
+    /// to bottom on the side ones; `bridge.js` turns them into the physical
+    /// `--swiftpwa-bar-*` custom properties (`-left` / `-right` / `-height`
+    /// for the top and bottom bars, `-top` / `-bottom` / `-width` for the side
+    /// ones). Only iOS has a source for it (UIKit's bar layout regions);
+    /// everywhere else the properties keep their `env(safe-area-inset-*)`
+    /// defaults.
     struct BarRegions: Equatable {
         struct Edge: Equatable {
             var offset: Double
-            var left: Double
-            var right: Double
-            var height: Double
+            var start: Double
+            var end: Double
+            var extent: Double
         }
 
         var top: Edge
         var bottom: Edge
+        var left: Edge
+        var right: Edge
 
         /// The call into `bridge.js` that applies `regions`, or puts the
         /// defaults back for `nil`.
         static func script(_ regions: BarRegions?) -> String {
             func edge(_ edge: Edge) -> String {
-                "{offset:\(edge.offset),left:\(edge.left),right:\(edge.right),height:\(edge.height)}"
+                "{offset:\(edge.offset),start:\(edge.start),end:\(edge.end),extent:\(edge.extent)}"
             }
-            let argument = regions.map { "{top:\(edge($0.top)),bottom:\(edge($0.bottom))}" } ?? "null"
+            let argument = regions.map {
+                "{top:\(edge($0.top)),bottom:\(edge($0.bottom)),left:\(edge($0.left)),right:\(edge($0.right))}"
+            } ?? "null"
             return "globalThis.__SWIFT_PWA__ && globalThis.__SWIFT_PWA__.__setBarRegions(\(argument));"
         }
     }

@@ -97,20 +97,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   even when system UI covers only part of the edge. On an iPhone Duo, unfolded,
   the top inset is an 82pt rail with the status cluster in its right-hand
   corner, so a reader's header sat at y 106, a whole bar lower than it needed
-  to be. The root now carries `--swiftpwa-bar-top-offset`, `-left`, `-right`
-  and `-height`, and the same for the bottom. On iOS 27.2 and later they come
+  to be. In landscape and on the cover screen the rail runs down one side
+  instead, with room for a vertical toolbar below the status cluster. The root
+  now carries `--swiftpwa-bar-top-offset`, `-left`, `-right` and `-height`,
+  the same for the bottom, and `--swiftpwa-bar-left-offset`, `-top`, `-bottom`
+  and `-width`, the same for the right. On iOS 27.2 and later they come
   from UIKit's `bar(onEdge:)` layout regions: on the Duo the top is offset 24,
   left 16, right 144, height 48. A 44pt header centred in that region sits at
-  y 26, beside the status cluster. Everywhere else they hold the matching
+  y 26, beside the status cluster. In landscape the right region starts at
+  y 124, below the cluster. Everywhere else they hold the matching
   `env()` token and `0px`, so a page uses one set of names with no fallback of
   its own. iOS 27.1's version of the API takes a bar height, and measured on
   the Duo its offset changes with that height (26 for 44pt, 24 for 48pt or
   more). The runtime therefore reads the region at the system height, and the
   page centres a shorter bar in it, which gives the same position. A change
   reaches the open page and becomes a document-start script, so the next
-  document's first paint already has it. Landscape, the Duo's cover screen and
-  an iPad window in Stage Manager aren't measured yet;
-  `Scripts/verify-ios-bar-regions.sh` checks a posture on a device. Detail:
+  document's first paint already has it. Measured on the Duo unfolded and on
+  its cover screen, in both orientations; an iPad window in Stage Manager isn't
+  yet. On a Galaxy Z Fold8 every property is `0px`, since the Android shell
+  fits the page inside the system bars. `Scripts/verify-ios-bar-regions.sh`
+  checks a posture on a device. Detail:
   [docs/javascript-api.md](docs/javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui).
 
 ### Fixed

@@ -142,10 +142,9 @@
                 json(evaluate(win, "window.__SWIFT_PWA__ ? 'yes' : 'no'")) == "yes",
                 "the page never got bridge.js — the assertions below prove nothing"
             )
-            let computed = "getComputedStyle(document.documentElement).getPropertyValue(" +
-                "'--swiftpwa-bar-top-offset').trim() + ' ' + getComputedStyle(document.documentElement)" +
-                ".getPropertyValue('--swiftpwa-bar-bottom-height').trim()"
-            #expect(json(evaluate(win, computed)) == "0px 0px")
+            let computed = "['top-offset', 'bottom-height', 'right-width'].map((n) => getComputedStyle(" +
+                "document.documentElement).getPropertyValue('--swiftpwa-bar-' + n).trim()).join(' ')"
+            #expect(json(evaluate(win, computed)) == "0px 0px 0px")
             let declared = "document.adoptedStyleSheets.flatMap((s) => [...s.cssRules])" +
                 ".map((r) => r.style.getPropertyValue('--swiftpwa-bar-top-offset').trim()).join()"
             #expect(json(evaluate(win, declared)) == "env(safe-area-inset-top)")

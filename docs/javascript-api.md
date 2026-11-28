@@ -1081,6 +1081,69 @@ media permission grant on every engine. Call `enumerateDevices()` before
 `getUserMedia` has been granted and every platform reports zero outputs — which
 looks like a finding and isn't.
 
+## Bar regions — where your own bars can sit beside system UI
+
+`env(safe-area-inset-*)` gives one band per edge. That keeps content clear, but
+when system UI covers only *part* of an edge, the inset is still the whole band.
+On an iPhone Duo, unfolded, the top inset is an 82pt rail with the status
+cluster in its right-hand corner. A header placed with `env()` alone has to sit
+below all 82pt, even though most of the rail is empty.
+
+The runtime keeps eight custom properties current on the root, through rotation,
+folding and window resizes:
+
+| Property | Meaning |
+| --- | --- |
+| `--swiftpwa-bar-top-offset` | the top bar's distance from the top edge |
+| `--swiftpwa-bar-top-left` / `-right` | its insets from the left and right edges |
+| `--swiftpwa-bar-top-height` | the system's bar height there, or `0px` |
+| `--swiftpwa-bar-bottom-offset` | the bottom bar's distance from the bottom edge |
+| `--swiftpwa-bar-bottom-left` / `-right` | its insets from the left and right edges |
+| `--swiftpwa-bar-bottom-height` | the system's bar height there, or `0px` |
+
+Place a bar with them, and centre one shorter than the system's height:
+
+```css
+header {
+  position: fixed;
+  height: 44px;
+  top: calc(var(--swiftpwa-bar-top-offset) + max(0px, (var(--swiftpwa-bar-top-height) - 44px) / 2));
+  left: var(--swiftpwa-bar-top-left);
+  right: var(--swiftpwa-bar-top-right);
+}
+```
+
+The `max()` matters. Where no bar region is known the height is `0px`, and
+without the `max()` the bar would move up by half its own height.
+
+**Where the values come from:**
+
+| Platform | Values |
+| --- | --- |
+| iOS 27.2+ (app built with Xcode 27.2+) | UIKit's `UIView.LayoutRegion.bar(onEdge:)`, at the system's bar height |
+| iOS before 27.2 | the `env()` defaults below |
+| macOS, Linux, Windows, Android | the `env()` defaults below |
+
+The defaults are each edge's `env(safe-area-inset-*)` (offset, left, right) and
+`0px` (height). The engine keeps them current itself, so a page can use these
+names everywhere with no fallback of its own. A desktop window draws its
+titlebar outside the page, and Android fits the page inside the system bars, so
+on those platforms all of the defaults are `0px`.
+
+On an iPhone Duo, unfolded and in portrait, the top region is offset 24, left 16,
+right 144 and height 48. A 44px bar lands at y 26, from x 16 to 525: beside the
+status cluster and centred on it, where UIKit would place a 44pt bar of its own.
+The 27.1 form of the API takes a height and, for a bar under 48pt, gives a
+different offset. Reporting the region at the system height and centring in it
+reproduces that. See [ios-setup.md](ios-setup.md#bar-regions) for what has been
+measured.
+
+The properties live in a stylesheet the runtime adopts at document start
+(`document.adoptedStyleSheets`), not in your markup, and they are present
+before the page's first script runs. A page that assigns
+`document.adoptedStyleSheets` outright removes that sheet, and gets it back
+only with the next update. Append to the array instead.
+
 ## Opt-in plugins (require `ctx.use(...)` on the Swift side)
 
 ### `dialog.*`

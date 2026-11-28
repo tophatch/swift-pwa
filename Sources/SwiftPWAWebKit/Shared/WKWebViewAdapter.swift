@@ -35,6 +35,11 @@
         /// installed by the window rather than at init so the adapter stays
         /// constructible without an `AppContext` (the driver builds one).
         private nonisolated(unsafe) var webPolicy: WKWebPolicy?
+        /// Kept so ``setBarRegions(_:)`` can put it back after clearing the
+        /// controller's scripts.
+        nonisolated let bridgeUserScript: WKUserScript
+        /// What ``setBarRegions(_:)`` last sent; main thread only.
+        nonisolated(unsafe) var barRegions: BarRegions?
 
         /// The launch's one in-memory store under `SWIFT_PWA_WEB_DATA=ephemeral`.
         /// One, not one per window: `nonPersistent()` makes a new store each
@@ -68,6 +73,7 @@
                 forMainFrameOnly: true
             )
             cfg.userContentController.addUserScript(userScript)
+            bridgeUserScript = userScript
             #if os(macOS) && SWIFT_PWA_DRIVER
                 let view: SelectionWebView = DriverWebView(frame: .zero, configuration: cfg)
             #else

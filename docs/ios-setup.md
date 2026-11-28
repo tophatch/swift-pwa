@@ -654,6 +654,39 @@ Until someone runs that end to end, it stays documented rather than
 implemented: an untested signing path is the shape of bug this project has paid
 for before.
 
+## Bar regions
+
+On iOS 27.2 and later the `--swiftpwa-bar-*` properties
+([javascript-api.md](javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui))
+carry UIKit's `UIView.LayoutRegion.bar(onEdge:)` for the top and bottom edges,
+read from the web view after every layout pass. A rotation, a fold, a window
+resize and a safe-area change all trigger a new reading. A change is sent to
+the open page and also installed as a document-start script, so the next
+document lays its bars out correctly on its first paint.
+
+The app has to be built with Xcode 27.2 or later. An older SDK has no
+`bar(onEdge:)`, so the reading compiles out and the page keeps the `env()`
+defaults. That also covers iOS 27.1, which has only the form that takes an
+extent. That form gives the left and right insets, but its offset depends on the
+height asked for. Measured on an iPhone Duo (unfolded, portrait, iOS 27.2.1):
+UIKit centres the bar on a line 48pt in from the edge and never puts it closer
+than 24pt. A 44pt bar gets 26, and anything 48pt or taller gets 24. The default
+form reports the region at the system's height of 48, and the page centres its
+own bar in it, which gives the same position.
+
+| iPhone Duo, unfolded, portrait | Offset | Left | Right | Height |
+| --- | --- | --- | --- | --- |
+| Top (safe-area inset 82) | 24 | 16 | 144 | 48 |
+| Bottom (safe-area inset 34) | 24 | 16 | 16 | 48 |
+
+The top bar's right inset of 144 is the status cluster. Not measured yet: the
+Duo in landscape and on its cover screen, and an iPad window in Stage Manager
+(where the window controls sit in the top-left corner). Check a posture with
+`Scripts/verify-ios-bar-regions.sh --team <id>` over USB. It places a 44pt bar
+with the documented recipe, checks that the bar sits where the properties say,
+and saves a screenshot of the active display. Rotate or fold the device and run
+it again with `--no-build`.
+
 ## Known limitations on iOS
 
 - **WebKit can lose a page's safe-area insets, and the runtime puts them

@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bar regions probe</title>
+<style>
+  :root { color-scheme: light; font: 15px -apple-system, system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #fff; }
+  /* The whole safe-area band on each edge, where a bar has to sit without
+     bar regions. */
+  .band { position: fixed; left: 0; right: 0; background: #ffd9d9; }
+  .band.top { top: 0; height: env(safe-area-inset-top); }
+  .band.bottom { bottom: 0; height: env(safe-area-inset-bottom); }
+  /* The page's own bars, placed by the bar-region properties alone. */
+  .bar { position: fixed; height: 44px; box-sizing: border-box; display: flex; align-items: center;
+         padding: 0 12px; background: #1f5fd6; color: #fff; border-radius: 10px; }
+  .bar.top { top: calc(var(--swiftpwa-bar-top-offset) + max(0px, (var(--swiftpwa-bar-top-height) - 44px) / 2));
+             left: var(--swiftpwa-bar-top-left); right: var(--swiftpwa-bar-top-right); }
+  .bar.bottom { bottom: calc(var(--swiftpwa-bar-bottom-offset) + max(0px, (var(--swiftpwa-bar-bottom-height) - 44px) / 2));
+                left: var(--swiftpwa-bar-bottom-left); right: var(--swiftpwa-bar-bottom-right); }
+  main { padding: calc(env(safe-area-inset-top) + 72px) 20px; }
+</style>
+</head>
+<body>
+  <div class="band top"></div><div class="band bottom"></div>
+  <header class="bar top" id="top">Top bar</header>
+  <footer class="bar bottom" id="bottom">Bottom bar</footer>
+  <main><pre id="out"></pre></main>
+  <script src="probe.js"></script>
+</body>
+</html>

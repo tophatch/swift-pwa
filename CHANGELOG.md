@@ -92,6 +92,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   564 ms and this build 585 ms (18 runs each, 543–649 ms between them). The
   report measured an EPUB reader's pages, so its content may cost differently;
   that cause is still open.
+- **Bar regions: the page can tell where its own top and bottom bars can sit
+  beside system UI** (#359). `env(safe-area-inset-*)` gives one band per edge,
+  even when system UI covers only part of the edge. On an iPhone Duo, unfolded,
+  the top inset is an 82pt rail with the status cluster in its right-hand
+  corner, so a reader's header sat at y 106, a whole bar lower than it needed
+  to be. The root now carries `--swiftpwa-bar-top-offset`, `-left`, `-right`
+  and `-height`, and the same for the bottom. On iOS 27.2 and later they come
+  from UIKit's `bar(onEdge:)` layout regions: on the Duo the top is offset 24,
+  left 16, right 144, height 48. A 44pt header centred in that region sits at
+  y 26, beside the status cluster. Everywhere else they hold the matching
+  `env()` token and `0px`, so a page uses one set of names with no fallback of
+  its own. iOS 27.1's version of the API takes a bar height, and measured on
+  the Duo its offset changes with that height (26 for 44pt, 24 for 48pt or
+  more). The runtime therefore reads the region at the system height, and the
+  page centres a shorter bar in it, which gives the same position. A change
+  reaches the open page and becomes a document-start script, so the next
+  document's first paint already has it. Landscape, the Duo's cover screen and
+  an iPad window in Stage Manager aren't measured yet;
+  `Scripts/verify-ios-bar-regions.sh` checks a posture on a device. Detail:
+  [docs/javascript-api.md](docs/javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui).
 
 ### Fixed
 

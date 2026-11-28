@@ -240,6 +240,57 @@
         });
     }
 
+    // --- Bar regions (#359) ------------------------------------------------
+    //
+    // Where the page's own top and bottom bars can sit clear of system UI, as
+    // custom properties on the root: per edge, the bar's offset from that
+    // edge, its left and right insets, and the system's bar height there.
+    // `env(safe-area-inset-*)` is one band per edge; when system UI covers
+    // only part of an edge (the iPhone Duo's rail, with the status cluster in
+    // one corner) a bar can sit beside it, inside the band. The backend that
+    // knows that region sends it through `__setBarRegions`; everywhere else
+    // the offset and insets hold the matching `env()` token and the height is
+    // 0px, so a page reads one set of names on every platform and the engine
+    // keeps the fallback current itself. A page centres a shorter bar in the
+    // region with `max(0px, (height - bar) / 2)`, which is nothing where the
+    // height is 0px.
+    //
+    // An adopted sheet rather than an inline style on <html>: the page owns
+    // that attribute, and a page that sets its root's `style` would wipe the
+    // properties with it.
+    const BAR_EDGES = ["top", "bottom"];
+    let barSheet = null;
+    if (IS_TOP && typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in document) {
+        barSheet = new CSSStyleSheet();
+        barSheet.replaceSync(barRegionsCSS(null));
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, barSheet];
+    }
+
+    function barRegionsCSS(regions) {
+        const rules = [];
+        for (const edge of BAR_EDGES) {
+            const region = regions && regions[edge];
+            const value = (side, fallback) => region ? region[side] + "px" : "env(safe-area-inset-" + fallback + ")";
+            rules.push("--swiftpwa-bar-" + edge + "-offset:" + value("offset", edge));
+            rules.push("--swiftpwa-bar-" + edge + "-left:" + value("left", "left"));
+            rules.push("--swiftpwa-bar-" + edge + "-right:" + value("right", "right"));
+            rules.push("--swiftpwa-bar-" + edge + "-height:" + (region ? region.height + "px" : "0px"));
+        }
+        return ":root{" + rules.join(";") + "}";
+    }
+
+    // `regions` is `{top: {offset, left, right, height}, bottom: {…}}` in CSS px, or
+    // null to go back to the `env()` defaults.
+    function setBarRegions(regions) {
+        if (!barSheet) return;
+        barSheet.replaceSync(barRegionsCSS(regions));
+        // A page that assigns `document.adoptedStyleSheets` outright drops
+        // this sheet with it; the next update puts it back.
+        if (!document.adoptedStyleSheets.includes(barSheet)) {
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, barSheet];
+        }
+    }
+
     Object.defineProperty(globalThis, "__SWIFT_PWA__", {
         value: Object.freeze({
             invoke,
@@ -248,6 +299,7 @@
             on,
             emit,
             __deliver: deliver,    // called by the native side via evaluateJavaScript (WK / WebKitGTK)
+            __setBarRegions: setBarRegions,    // called by a backend that knows the bar regions (iOS)
             __version: VERSION,
         }),
         writable: false,

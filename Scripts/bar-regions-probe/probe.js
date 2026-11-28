@@ -5,16 +5,18 @@ window.barProbe = () => {
     const root = getComputedStyle(document.documentElement);
     const props = {};
     const edges = {
-        top: ["offset", "left", "right", "height"],
-        bottom: ["offset", "left", "right", "height"],
-        left: ["offset", "top", "bottom", "width"],
-        right: ["offset", "top", "bottom", "width"],
+        top: ["offset", "left", "right", "height", "split-offset", "split-height", "gap-left", "gap-right"],
+        bottom: ["offset", "left", "right", "height", "split-offset", "split-height", "gap-left", "gap-right"],
+        left: ["offset", "top", "bottom", "width", "split-offset", "split-width", "gap-top", "gap-bottom"],
+        right: ["offset", "top", "bottom", "width", "split-offset", "split-width", "gap-top", "gap-bottom"],
     };
     for (const [edge, sides] of Object.entries(edges)) {
         for (const side of sides) {
             props[edge + "-" + side] = root.getPropertyValue("--swiftpwa-bar-" + edge + "-" + side).trim();
         }
     }
+    const corners = ["top-left", "top-right", "bottom-right", "bottom-left"].map((c) =>
+        root.getPropertyValue("--swiftpwa-corner-" + c + "-radius").trim());
     const probe = document.createElement("div");
     probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) " +
         "env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
@@ -27,8 +29,8 @@ window.barProbe = () => {
         return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
     };
     return {
-        props, safe, top: rect("top"), bottom: rect("bottom"), left: rect("left"), right: rect("right"),
-        viewport: [innerWidth, innerHeight],
+        corners, viewport: [innerWidth, innerHeight], props, safe, top: rect("top"), bottom: rect("bottom"), left: rect("left"), right: rect("right"),
+        split: [rect("splitFirst"), rect("splitSecond")],
     };
 };
 const render = () => {

@@ -3,10 +3,15 @@
     import UIKit
 
     /// The view controller every iOS window hosts its web view in. It sends
-    /// the page its bar regions (#359) after each layout pass, which is where
-    /// rotation, folding, a window resize and a safe-area change all land.
+    /// the page its geometry (#359) — bar regions and corner radii — after
+    /// each layout pass, which is where rotation, folding, a window resize and
+    /// a safe-area change all land.
     final class WebViewController: UIViewController {
         private let adapter: WKWebViewAdapter
+        /// A hidden view over the whole page whose corners are concentric
+        /// with the window's, so its effective radii are the window's own at
+        /// the page's corners; `nil` before iOS 26.
+        private var cornerProbe: UIView?
 
         init(adapter: WKWebViewAdapter) {
             self.adapter = adapter
@@ -20,6 +25,7 @@
 
         override func loadView() {
             view = adapter.webView
+            cornerProbe = CornerRadii.makeProbe(over: view)
         }
 
         override func viewDidLayoutSubviews() {
@@ -27,7 +33,47 @@
             // Before the view is in a window UIKit has no system UI to place
             // it against, and every region reads as the whole edge.
             guard view.window != nil else { return }
-            adapter.setBarRegions(BarRegions.read(from: view))
+            adapter.setGeometry(PageGeometry(
+                bars: BarRegions.read(from: view),
+                corners: cornerProbe.flatMap(CornerRadii.read(from:))
+            ))
+        }
+    }
+
+    extension CornerRadii {
+        /// A hidden, inert view over `page` that takes the window's corner
+        /// radius at whichever of its corners meet the window's — the display
+        /// corner on an iPhone, the window's own in an iPad window — or `nil`
+        /// where UIKit has no concentric corners (before iOS 26).
+        @MainActor
+        static func makeProbe(over page: UIView) -> UIView? {
+            #if compiler(>=6.2)
+                if #available(iOS 26, *) {
+                    let probe = UIView(frame: page.bounds)
+                    probe.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                    probe.isHidden = true
+                    probe.isUserInteractionEnabled = false
+                    probe.cornerConfiguration = .corners(radius: .containerConcentric())
+                    page.addSubview(probe)
+                    return probe
+                }
+            #endif
+            return nil
+        }
+
+        @MainActor
+        static func read(from probe: UIView) -> CornerRadii? {
+            #if compiler(>=6.2)
+                if #available(iOS 26, *) {
+                    return CornerRadii(
+                        topLeft: probe.effectiveRadius(corner: .topLeft),
+                        topRight: probe.effectiveRadius(corner: .topRight),
+                        bottomRight: probe.effectiveRadius(corner: .bottomRight),
+                        bottomLeft: probe.effectiveRadius(corner: .bottomLeft)
+                    )
+                }
+            #endif
+            return nil
         }
     }
 

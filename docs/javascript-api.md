@@ -1139,13 +1139,59 @@ Every edge has a region in every posture, and regions on neighbouring edges
 overlap at the corners. Which bars a layout uses, and which one gives way where
 two meet, is the page's decision.
 
+### Split bars
+
+A camera cutout in the middle of an edge leaves no room for a whole bar beside
+it, so the region above puts the bar below the cutout, and the page loses that
+strip. A page that can lay a bar out in two halves can keep it. Each edge has
+four more properties for that:
+
+| Property | Meaning |
+| --- | --- |
+| `--swiftpwa-bar-top-split-offset` / `-split-height` | where the split bar sits: at the edge, centred on the cutout's line |
+| `--swiftpwa-bar-top-gap-left` / `-gap-right` | the gap the halves leave: its insets from the left and right edges |
+| `--swiftpwa-bar-left-split-offset` / `-split-width` | the same for a side bar |
+| `--swiftpwa-bar-left-gap-top` / `-gap-bottom` | its gap's insets from the top and bottom edges |
+
+`bottom` and `right` follow the same pattern.
+
+```css
+.half { position: fixed; height: 44px;
+        top: calc(var(--swiftpwa-bar-top-split-offset)
+                  + max(0px, (var(--swiftpwa-bar-top-split-height) - 44px) / 2)); }
+.half.first { left: var(--swiftpwa-bar-top-left); right: calc(100% - var(--swiftpwa-bar-top-gap-left)); }
+.half.second { left: calc(100% - var(--swiftpwa-bar-top-gap-right)); right: var(--swiftpwa-bar-top-right); }
+```
+
+With no cutout in the middle of the edge, the split bar is the whole bar and the
+gap is a zero-width one at `50%`, so the halves meet at the centre. A split
+layout therefore works on every platform without a fallback.
+
+### Corner radii
+
+Four more properties give the radius of the screen or window corner that rounds
+each of the page's corners. A bar or panel in a corner can follow that curve
+instead of being clipped by it:
+
+| Property | Meaning |
+| --- | --- |
+| `--swiftpwa-corner-top-left-radius`, `-top-right-`, `-bottom-right-`, `-bottom-left-` | the radius at that corner of the page, or `0px` |
+
+A corner of the page that isn't a corner of the window reads `0px`. Examples
+are the top corners under a macOS title bar, or every corner of an Android page
+that sits inside the system bars. For a shape inset from the corner, the
+concentric radius is `max(0px, var(--swiftpwa-corner-top-left-radius) - inset)`.
+
 **Where the values come from:**
 
-| Platform | Values |
-| --- | --- |
-| iOS 27.2+ (app built with Xcode 27.2+) | UIKit's `UIView.LayoutRegion.bar(onEdge:)`, at the system's bar height |
-| iOS before 27.2 | the `env()` defaults below |
-| macOS, Linux, Windows, Android | the `env()` defaults below |
+| Platform | Bar regions | Corner radii |
+| --- | --- | --- |
+| iOS 27.2+ (app built with Xcode 27.2+) | UIKit's `UIView.LayoutRegion.bar(onEdge:)`, at the system's bar height | UIKit's concentric corners (iOS 26+) |
+| iOS before 27.2 | the `env()` defaults | UIKit's concentric corners on iOS 26; `0px` before |
+| Android, fullscreen | from the display cutouts Android declares, as below | the screen's rounded corners (Android 12+) |
+| Android, not fullscreen | the `env()` defaults | the same, `0px` where the page doesn't reach a corner |
+| macOS | the `env()` defaults | AppKit's concentric corners (macOS 27+, built with Xcode 27) |
+| Linux, Windows | the `env()` defaults | `0px` |
 
 The defaults are the matching `env(safe-area-inset-*)` for each offset and
 inset, and `0px` for each height and width. The engine keeps them current
@@ -1154,14 +1200,34 @@ desktop window draws its titlebar outside the page, and Android fits the page
 inside the system bars, so on those platforms all of the defaults are `0px`.
 Checked on a Galaxy Z Fold8 (Android 17).
 
+**Android in fullscreen.** `window.setFullscreen(true)` lays the page over the
+whole display, cutouts included, on every device. The bar regions then come from
+the cutouts Android declares, one per edge:
+
+- A cutout in the outer quarter of an edge keeps the bar beside it, along the
+  rest of the edge and centred on the cutout's line.
+- A cutout further in puts the whole bar below it, and splits the split bar
+  around it.
+- A cutout within 64px of a neighbouring edge also shortens that edge's bar.
+
+Android's bounding boxes already include its own clearance around the hole, so
+nothing is added. On a Galaxy Z Fold8's cover screen (a hole at the top centre)
+the whole bar sits 39.6px down. On a Galaxy Tab S12 Ultra in landscape (a notch
+at the top centre) the whole bar sits 16.6px down, and the split bar sits at the
+edge with a 68.6px gap. Android only reports cutouts a device declares. The
+Fold8's inner screen has a camera hole that it doesn't declare, so a
+fullscreen page there can't avoid that hole. The choice there is between
+fullscreen without avoidance and staying inside the system bars.
+
 On an iPhone Duo, unfolded and in portrait, the top region is offset 24, left 16,
 right 144 and height 48. A 44px bar lands at y 26, from x 16 to 525: beside the
 status cluster and centred on it, where UIKit would place a 44pt bar of its own.
 The 27.1 form of the API takes a height and, for a bar under 48pt, gives a
 different offset. Reporting the region at the system height and centring in it
-reproduces that. On the cover screen, in portrait, the right region is the rail below the status
-cluster: offset 24, from y 174 down to the home indicator. See
-[ios-setup.md](ios-setup.md#bar-regions) for every posture measured.
+reproduces that. On the cover screen, in portrait, the right region is the rail
+below the status cluster: offset 24, from y 174 down to the home indicator. The
+Duo's corner radius is 55. See [ios-setup.md](ios-setup.md#bar-regions) for
+every posture measured.
 
 The properties live in a stylesheet the runtime adopts at document start
 (`document.adoptedStyleSheets`), not in your markup, and they are present

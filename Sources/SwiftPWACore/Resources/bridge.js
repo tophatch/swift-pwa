@@ -240,7 +240,7 @@
         });
     }
 
-    // --- Bar regions (#359) ------------------------------------------------
+    // --- Bar regions and corner radii (#359) --------------------------------
     //
     // Where the page's own bars can sit clear of system UI, as custom
     // properties on the root. Per edge: the bar's offset from that edge, its
@@ -250,12 +250,16 @@
     // `env(safe-area-inset-*)` is one band per edge; when system UI covers
     // only part of an edge (the iPhone Duo's rail, with the status cluster in
     // one corner) a bar can sit beside it, inside the band. The backend that
-    // knows that region sends it through `__setBarRegions`; everywhere else
+    // knows that region sends it through `__setGeometry`; everywhere else
     // the offset and insets hold the matching `env()` token and the extent is
     // 0px, so a page reads one set of names on every platform and the engine
     // keeps the fallback current itself. A page centres a thinner bar in the
     // region with `max(0px, (extent - bar) / 2)`, which is nothing where the
     // extent is 0px.
+    //
+    // Beside them, the radius of the screen or window corner that rounds each
+    // of the page's corners, so a bar in a corner can follow it; 0px where
+    // the corner is square or the backend can't tell.
     //
     // An adopted sheet rather than an inline style on <html>: the page owns
     // that attribute, and a page that sets its root's `style` would wipe the
@@ -268,14 +272,16 @@
         left: ["top", "bottom", "width"],
         right: ["top", "bottom", "width"],
     };
+    // Per corner: its name in the custom properties.
+    const CORNERS = { topLeft: "top-left", topRight: "top-right", bottomRight: "bottom-right", bottomLeft: "bottom-left" };
     let barSheet = null;
     if (IS_TOP && typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in document) {
         barSheet = new CSSStyleSheet();
-        barSheet.replaceSync(barRegionsCSS(null));
+        barSheet.replaceSync(geometryCSS(null, null));
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, barSheet];
     }
 
-    function barRegionsCSS(regions) {
+    function geometryCSS(regions, corners) {
         const rules = [];
         for (const [edge, [start, end, extent]] of Object.entries(BAR_EDGES)) {
             const region = regions && regions[edge];
@@ -285,20 +291,93 @@
             rules.push(prefix + start + ":" + inset("start", start));
             rules.push(prefix + end + ":" + inset("end", end));
             rules.push(prefix + extent + ":" + (region ? region.extent + "px" : "0px"));
+            // The split bar: two halves either side of a cutout in the middle
+            // of the edge, at the edge itself. With no such cutout it is the
+            // whole bar above, cut by a zero-width gap at the middle.
+            const split = region && region.split;
+            rules.push(prefix + "split-offset:" + (split ? split.offset + "px" : inset("offset", edge)));
+            rules.push(prefix + "split-" + extent + ":" + (split ? split.extent : region ? region.extent : 0) + "px");
+            rules.push(prefix + "gap-" + start + ":" + (split ? split.gapStart + "px" : "50%"));
+            rules.push(prefix + "gap-" + end + ":" + (split ? split.gapEnd + "px" : "50%"));
+        }
+        for (const [key, name] of Object.entries(CORNERS)) {
+            rules.push("--swiftpwa-corner-" + name + "-radius:" + ((corners && corners[key]) || 0) + "px");
         }
         return ":root{" + rules.join(";") + "}";
     }
 
-    // `regions` is `{top, bottom, left, right}`, each `{offset, start, end, extent}` in CSS px, or
-    // null to go back to the `env()` defaults.
-    function setBarRegions(regions) {
+    // What a backend knows of the window's shape, all in CSS px, any part
+    // null where it doesn't know it; or null for nothing at all:
+    //   bars     `{top, bottom, left, right}`, each `{offset, start, end, extent}`
+    //            and optionally `split: {offset, extent, gapStart, gapEnd}`
+    //   cutouts  the display cutouts, for a backend with no bar regions of its
+    //            own (`barRegionsFromCutouts`)
+    //   corners  `{topLeft, topRight, bottomRight, bottomLeft}`: the radius of
+    //            the screen or window corner that rounds each corner of the page
+    // Unknown bars keep the `env()` defaults; unknown corners are 0px.
+    function setGeometry(geometry) {
         if (!barSheet) return;
-        barSheet.replaceSync(barRegionsCSS(regions));
+        const g = geometry || {};
+        const regions = g.bars || (g.cutouts ? barRegionsFromCutouts(g.cutouts) : null);
+        barSheet.replaceSync(geometryCSS(regions, g.corners || null));
         // A page that assigns `document.adoptedStyleSheets` outright drops
         // this sheet with it; the next update puts it back.
         if (!document.adoptedStyleSheets.includes(barSheet)) {
             document.adoptedStyleSheets = [...document.adoptedStyleSheets, barSheet];
         }
+    }
+
+    // The display cutouts the page draws under, from a backend that knows them
+    // but has no bar regions of its own (Android, while immersive), turned
+    // into bar regions. `c` is `{width, height, top, bottom, left, right}` in
+    // CSS px, each side the bounding box of that edge's cutout as
+    // `[x0, y0, x1, y1]` or null.
+    //
+    // Per edge, a cutout in the outer quarter of the edge leaves the bar
+    // beside it, along the rest of the edge and centred on the cutout's line,
+    // as UIKit places a bar beside the iPhone Duo's status cluster. One
+    // further in leaves too little either side for a whole bar, so the whole
+    // bar goes below it, and the split bar stays at the edge with the cutout
+    // as its gap. The bounding boxes already carry the platform's own
+    // clearance around the hole, so nothing is added to them.
+    const CUTOUT_CORNER = 64;   // a cutout this close to a neighbouring edge is in that bar's way too
+    function barRegionsFromCutouts(c) {
+        const W = c.width, H = c.height;
+        // Per edge: the cutout's span along the edge, its depth from the edge,
+        // the edge's length, and how far it sits from each neighbouring edge.
+        const measure = {
+            top: (r) => ({ a0: r[0], a1: r[2], depth: r[3], length: W, near: { left: r[0], right: W - r[2] } }),
+            bottom: (r) => ({ a0: r[0], a1: r[2], depth: H - r[1], length: W, near: { left: r[0], right: W - r[2] } }),
+            left: (r) => ({ a0: r[1], a1: r[3], depth: r[2], length: H, near: { top: r[1], bottom: H - r[3] } }),
+            right: (r) => ({ a0: r[1], a1: r[3], depth: W - r[0], length: H, near: { top: r[1], bottom: H - r[3] } }),
+        };
+        // Which end of a neighbouring edge's bar an edge's cutout sits at.
+        const endOf = { top: "start", left: "start", bottom: "end", right: "end" };
+        const regions = {};
+        for (const edge of Object.keys(BAR_EDGES)) regions[edge] = { offset: 0, start: 0, end: 0, extent: 0 };
+        for (const edge of Object.keys(BAR_EDGES)) {
+            if (!c[edge]) continue;
+            const m = measure[edge](c[edge]);
+            const region = regions[edge];
+            if (m.a1 <= m.length / 4) {
+                region.start = m.a1;
+                region.extent = m.depth;
+            } else if (m.a0 >= m.length * 3 / 4) {
+                region.end = m.length - m.a0;
+                region.extent = m.depth;
+            } else {
+                // Below it for a bar that has to be whole, and split around it,
+                // at the edge, for a page that can lay its bar out in two.
+                region.offset = m.depth;
+                region.split = { offset: 0, extent: m.depth, gapStart: m.a0, gapEnd: m.length - m.a1 };
+            }
+            for (const [neighbour, distance] of Object.entries(m.near)) {
+                if (distance >= CUTOUT_CORNER) continue;
+                const side = endOf[edge];
+                regions[neighbour][side] = Math.max(regions[neighbour][side], m.depth);
+            }
+        }
+        return regions;
     }
 
     Object.defineProperty(globalThis, "__SWIFT_PWA__", {
@@ -309,7 +388,7 @@
             on,
             emit,
             __deliver: deliver,    // called by the native side via evaluateJavaScript (WK / WebKitGTK)
-            __setBarRegions: setBarRegions,    // called by a backend that knows the bar regions (iOS)
+            __setGeometry: setGeometry,    // called by a backend that knows the bar regions, cutouts or corners
             __version: VERSION,
         }),
         writable: false,

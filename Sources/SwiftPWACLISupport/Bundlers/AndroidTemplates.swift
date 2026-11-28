@@ -1693,6 +1693,107 @@ enum AndroidTemplates {
             // What `window.setFullscreen` asked for, kept apart so leaving
             // element fullscreen doesn't take the app out of its own.
             private var appFullscreen = false
+            // The layout mode the window had before going immersive, put back
+            // after.
+            private var cutoutModeBeforeImmersive: Int? = null
+            // The window geometry last sent to the page (#359), as the
+            // argument to bridge.js's `__setGeometry`, and the document-start
+            // script that hands it to every later document.
+            private var geometryArgument = "null"
+            private var geometryStartScript: androidx.webkit.ScriptHandler? = null
+
+            /// The display cutouts the page draws under, as `__setGeometry`
+            /// takes them: CSS px relative to the WebView, one bounding box per
+            /// edge. Only while immersive — otherwise the page sits inside the
+            /// system bars, clear of every cutout, and keeps the `env()`
+            /// defaults. Android reports only the cutouts a device declares;
+            /// a camera hole it leaves out can't be avoided from here.
+            private fun cutoutArgument(insets: android.view.WindowInsets): String {
+                if (!(appFullscreen || fullscreenView != null)) return "null"
+                val cutout = insets.displayCutout ?: return "null"
+                val density = activity.resources.displayMetrics.density
+                val origin = IntArray(2).also { webView.getLocationInWindow(it) }
+                val width = webView.width
+                val height = webView.height
+                if (width == 0 || height == 0) return "null"
+                fun css(value: Int, from: Int) = (value - from) / density
+                fun box(rect: android.graphics.Rect?): String {
+                    if (rect == null || rect.isEmpty) return "null"
+                    return "[${css(rect.left, origin[0])},${css(rect.top, origin[1])}," +
+                        "${css(rect.right, origin[0])},${css(rect.bottom, origin[1])}]"
+                }
+                val (top, bottom, left, right) = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    listOf(cutout.boundingRectTop, cutout.boundingRectBottom,
+                        cutout.boundingRectLeft, cutout.boundingRectRight)
+                } else {
+                    // API 28 lists the boxes without their edges: file each
+                    // under the edge it touches.
+                    val rects = cutout.boundingRects
+                    listOf(rects.firstOrNull { it.top <= origin[1] },
+                        rects.firstOrNull { it.bottom >= origin[1] + height },
+                        rects.firstOrNull { it.left <= origin[0] },
+                        rects.firstOrNull { it.right >= origin[0] + width })
+                }
+                if (listOf(top, bottom, left, right).all { it == null || it.isEmpty }) return "null"
+                return "{width:${width / density},height:${height / density},top:${box(top)}," +
+                    "bottom:${box(bottom)},left:${box(left)},right:${box(right)}}"
+            }
+
+            /// The radius of the screen's rounded corner at each of the page's
+            /// corners, in CSS px: 0 at a corner of the page that doesn't
+            /// reach the screen's, such as the top ones below the status bar.
+            /// Android 12 and later; null before.
+            private fun cornerArgument(insets: android.view.WindowInsets): String {
+                if (android.os.Build.VERSION.SDK_INT < 31) return "null"
+                val density = activity.resources.displayMetrics.density
+                val origin = IntArray(2).also { webView.getLocationInWindow(it) }
+                val left = origin[0]
+                val top = origin[1]
+                val right = left + webView.width
+                val bottom = top + webView.height
+                fun radius(position: Int, reaches: (android.view.RoundedCorner) -> Boolean): Float {
+                    val corner = insets.getRoundedCorner(position) ?: return 0f
+                    return if (reaches(corner)) corner.radius / density else 0f
+                }
+                // A page corner gets the screen's radius when it lies in the
+                // corner's square: at or beyond where the arc begins.
+                val topLeft = radius(android.view.RoundedCorner.POSITION_TOP_LEFT) {
+                    left <= it.center.x - it.radius && top <= it.center.y - it.radius
+                }
+                val topRight = radius(android.view.RoundedCorner.POSITION_TOP_RIGHT) {
+                    right >= it.center.x + it.radius && top <= it.center.y - it.radius
+                }
+                val bottomRight = radius(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT) {
+                    right >= it.center.x + it.radius && bottom >= it.center.y + it.radius
+                }
+                val bottomLeft = radius(android.view.RoundedCorner.POSITION_BOTTOM_LEFT) {
+                    left <= it.center.x - it.radius && bottom >= it.center.y + it.radius
+                }
+                return "{topLeft:$topLeft,topRight:$topRight,bottomRight:$bottomRight,bottomLeft:$bottomLeft}"
+            }
+
+            private fun geometryScript(argument: String) =
+                "globalThis.__SWIFT_PWA__ && globalThis.__SWIFT_PWA__.__setGeometry($argument);"
+
+            /// Sends the cutouts and corner radii to the open document and
+            /// installs them for every later one, when they change: on going
+            /// immersive or back, and on a rotation or fold, all of which lay
+            /// the WebView out again.
+            private fun updateGeometry() {
+                val insets = webView.rootWindowInsets ?: return
+                if (webView.width == 0 || webView.height == 0) return
+                val argument = "{cutouts:${cutoutArgument(insets)},corners:${cornerArgument(insets)}}"
+                if (argument == geometryArgument) return
+                geometryArgument = argument
+                geometryStartScript?.remove()
+                geometryStartScript = null
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    geometryStartScript = WebViewCompat.addDocumentStartJavaScript(
+                        webView, geometryScript(argument), setOf("https://swift-pwa.local")
+                    )
+                }
+                webView.evaluateJavascript(geometryScript(argument), null)
+            }
 
             /// Told when the page enters or leaves element fullscreen.
             var onElementFullscreen: ((Boolean) -> Unit)? = null
@@ -1796,6 +1897,16 @@ enum AndroidTemplates {
                     )
                 }
 
+                // Insets, not layout: going immersive lays the WebView out at
+                // full size before the window has the cutout mode, so the
+                // cutouts only arrive with the insets dispatched after it.
+                // Handed on unchanged to the WebView's own handling.
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+                    view.post { updateGeometry() }
+                    androidx.core.view.ViewCompat.onApplyWindowInsets(view, insets)
+                }
+                webView.viewTreeObserver.addOnGlobalLayoutListener { updateGeometry() }
+
                 webView.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(
                         view: WebView,
@@ -1882,6 +1993,7 @@ enum AndroidTemplates {
                         super.onPageStarted(view, url, favicon)
                         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                             view.evaluateJavascript(bridgeJs, null)
+                            if (geometryArgument != "null") view.evaluateJavascript(geometryScript(geometryArgument), null)
                         }
                     }
                 }
@@ -2075,6 +2187,27 @@ enum AndroidTemplates {
             private fun applyImmersive() {
                 val on = appFullscreen || fullscreenView != null
                 val window = activity.window ?: return
+                // Immersive means the whole display, cutouts included, on every
+                // device: left at its default the mode is the maker's choice,
+                // and some letterbox the page away from a cutout instead. The
+                // page learns where the cutouts are from the bar regions
+                // (`updateGeometry`).
+                val attributes = window.attributes
+                if (on && cutoutModeBeforeImmersive == null) {
+                    cutoutModeBeforeImmersive = attributes.layoutInDisplayCutoutMode
+                    attributes.layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                    window.attributes = attributes
+                } else if (!on) {
+                    cutoutModeBeforeImmersive?.let {
+                        attributes.layoutInDisplayCutoutMode = it
+                        window.attributes = attributes
+                    }
+                    cutoutModeBeforeImmersive = null
+                }
                 WindowCompat.setDecorFitsSystemWindows(window, !on)
                 val controller = WindowInsetsControllerCompat(window, window.decorView)
                 if (on) {

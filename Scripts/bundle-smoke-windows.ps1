@@ -373,9 +373,9 @@ function Test-Drive([string]$Label, [string]$Exe) {
             # "the page navigated".
             @{ Script = "JSON.stringify({x: notDefinedAnywhere})"; Expect = "E_EVAL_THREW.*notDefinedAnywhere"; Fails = $true },
             # The bar-region properties (#359), set from an adopted sheet in
-            # bridge.js; both read empty without it. 0px: a desktop window has
-            # no safe-area insets and no system bar height.
-            @{ Script = "getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-top-offset').trim() + '|' + getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-bottom-height').trim()"; Expect = "0px\|0px" }
+            # bridge.js; they read empty without it. 0px: a desktop window has
+            # no safe-area insets and no system bar height or width.
+            @{ Script = "['top-offset', 'bottom-height', 'right-width'].map((n) => getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-' + n).trim()).join('|')"; Expect = "0px\|0px\|0px" }
         )
         foreach ($check in $checks) {
             $answer = (& $cli drive eval --attach $port --token $token $check.Script 2>&1 | ForEach-Object {

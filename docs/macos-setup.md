@@ -451,6 +451,17 @@ Ed25519 signer that emits raw bytes).
 `swift run` (where `Bundle.main.bundleURL` points at `.build/...`)
 returns a clean error explaining how to bundle first.
 
+## Corner radii
+
+The `--swiftpwa-corner-*-radius` properties
+([javascript-api.md](javascript-api.md#corner-radii)) come from an inert view
+over the page whose corners are AppKit's concentric ones
+(`NSViewCornerConfiguration` `.containerConcentric`), read from
+`effectiveCornerRadii` whenever AppKit reports a change. That needs macOS 27
+and an app built with Xcode 27. On a titled window the bottom corners read the
+window's radius (16 on macOS 27.2), and the top ones read 0, because the title
+bar sits above them. Earlier systems read 0 at every corner.
+
 ## Known limitations on macOS
 
 - **No alternate app icons.** `alternate_icons` isn't built into the `.app`

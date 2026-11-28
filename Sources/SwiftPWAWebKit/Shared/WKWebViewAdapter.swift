@@ -35,11 +35,11 @@
         /// installed by the window rather than at init so the adapter stays
         /// constructible without an `AppContext` (the driver builds one).
         private nonisolated(unsafe) var webPolicy: WKWebPolicy?
-        /// Kept so ``setBarRegions(_:)`` can put it back after clearing the
+        /// Kept so ``setGeometry(_:)`` can put it back after clearing the
         /// controller's scripts.
         nonisolated let bridgeUserScript: WKUserScript
-        /// What ``setBarRegions(_:)`` last sent; main thread only.
-        nonisolated(unsafe) var barRegions: BarRegions?
+        /// What ``setGeometry(_:)`` last sent; main thread only.
+        nonisolated(unsafe) var geometry: PageGeometry?
 
         /// The launch's one in-memory store under `SWIFT_PWA_WEB_DATA=ephemeral`.
         /// One, not one per window: `nonPersistent()` makes a new store each

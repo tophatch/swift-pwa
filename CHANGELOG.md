@@ -112,11 +112,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more). The runtime therefore reads the region at the system height, and the
   page centres a shorter bar in it, which gives the same position. A change
   reaches the open page and becomes a document-start script, so the next
-  document's first paint already has it. Measured on the Duo unfolded and on
-  its cover screen, in both orientations; an iPad window in Stage Manager isn't
-  yet. On a Galaxy Z Fold8 every property is `0px`, since the Android shell
-  fits the page inside the system bars. `Scripts/verify-ios-bar-regions.sh`
-  checks a posture on a device. Detail:
+  document's first paint already has it.
+
+  **Android in fullscreen avoids the camera cutout.** Immersive, a page drew
+  under the hole punch with nothing to say where it was, and whether the page
+  covered the cutout at all was each maker's choice. Fullscreen now always
+  covers it, and the bar regions come from the cutouts Android declares. A
+  cutout in the outer quarter of an edge keeps the bar beside it, and one
+  further in puts the whole bar below it. Below costs a strip the width of the
+  screen, so each edge also has a split bar (`-split-offset`, `-split-height`
+  or `-split-width`, and `-gap-left`/`-gap-right` or `-gap-top`/`-gap-bottom`)
+  that stays at the edge with the cutout as its gap. Where there's no cutout
+  the split bar is the whole bar with a zero-width gap at the middle, so a
+  split layout needs no fallback. On a Galaxy Tab S12 Ultra in landscape the
+  halves sit either side of a 68.6px notch; on a Galaxy Z Fold8's cover screen,
+  either side of the hole. The Fold8's inner screen has a hole Android doesn't
+  declare, which no app can avoid.
+
+  **Corner radii.** `--swiftpwa-corner-top-left-radius` and the other three
+  give the radius of the screen or window corner that rounds each of the
+  page's corners, so a bar in a corner can follow the curve. The values come
+  from UIKit's concentric corners on iOS 26+ (55 on the Duo), AppKit's on
+  macOS 27+ (16 at a window's bottom corners, 0 under its title bar), and the
+  screen's rounded corners on Android 12+. Everywhere else they are `0px`.
+
+  Measured on the Duo unfolded and on its cover screen, in both orientations,
+  on the Fold8 and the Tab S12 Ultra, and on macOS 27.2. An iPad window in
+  Stage Manager hasn't been measured yet. `Scripts/verify-ios-bar-regions.sh`
+  checks a posture on an iOS device. Detail:
   [docs/javascript-api.md](docs/javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui).
 
 ### Fixed

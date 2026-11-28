@@ -30,6 +30,18 @@
               top: var(--swiftpwa-bar-left-top); bottom: var(--swiftpwa-bar-left-bottom); }
   .bar.right { right: calc(var(--swiftpwa-bar-right-offset) + max(0px, (var(--swiftpwa-bar-right-width) - 44px) / 2));
                top: var(--swiftpwa-bar-right-top); bottom: var(--swiftpwa-bar-right-bottom); }
+  /* The split top bar: two halves at the edge, either side of a cutout in
+     the middle of it (or meeting at the middle where there's none). */
+  .half { position: fixed; height: 44px; box-sizing: border-box; background: #e8890ccc; border-radius: 10px;
+          top: calc(var(--swiftpwa-bar-top-split-offset)
+                    + max(0px, (var(--swiftpwa-bar-top-split-height) - 44px) / 2)); }
+  .half.first { left: var(--swiftpwa-bar-top-left); right: calc(100% - var(--swiftpwa-bar-top-gap-left)); }
+  .half.second { left: calc(100% - var(--swiftpwa-bar-top-gap-right)); right: var(--swiftpwa-bar-top-right); }
+  /* An outline that follows the reported corner radii: it should sit
+     concentric with the screen's (or window's) corners. */
+  .corners { position: fixed; inset: 0; border: 3px solid #8a2be2; pointer-events: none;
+             border-radius: var(--swiftpwa-corner-top-left-radius) var(--swiftpwa-corner-top-right-radius)
+                            var(--swiftpwa-corner-bottom-right-radius) var(--swiftpwa-corner-bottom-left-radius); }
   main { padding: calc(env(safe-area-inset-top) + 72px) calc(env(safe-area-inset-right) + 64px)
                  0 calc(env(safe-area-inset-left) + 64px); }
   pre { font-size: 11px; }
@@ -41,6 +53,8 @@
   <footer class="bar bottom" id="bottom">Bottom bar</footer>
   <nav class="bar side left" id="left">Left</nav>
   <nav class="bar side right" id="right">Right</nav>
+  <div class="half first" id="splitFirst"></div><div class="half second" id="splitSecond"></div>
+  <div class="corners"></div>
   <main><pre id="out"></pre></main>
   <script src="probe.js"></script>
 </body>

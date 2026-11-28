@@ -11,10 +11,10 @@
 #   top: calc(var(--swiftpwa-bar-top-offset)
 #             + max(0px, (var(--swiftpwa-bar-top-height) - 44px) / 2))
 #
-# — and reports the properties, where each bar landed, and the safe-area
-# insets. On iOS 27.2 and later the properties must be lengths from UIKit and
-# the bars must sit exactly where they say; before 27.2 they must equal the
-# safe-area insets. A screenshot of the active display is saved beside the log
+# — and reports the properties, where each bar landed, the safe-area insets
+# and the corner radii. On iOS 27.2 and later the properties must be lengths
+# from UIKit and the bars must sit exactly where they say; before 27.2 they
+# must equal the safe-area insets. A screenshot of the active display is saved beside the log
 # for looking at.
 #
 # The control is the safe-area inset: a device or orientation with none has
@@ -121,7 +121,14 @@ def px(value):
 check(safe[0] > 0 or safe[2] > 0,
       f"control: the device has a safe-area inset to beat (insets {safe})")
 values = {name: px(value) for name, value in props.items()}
-check(all(v is not None for v in values.values()), f"every property resolves to a length: {props}")
+gaps = {name: value for name, value in props.items() if "-gap-" in name}
+check(all(values[name] is not None for name in props if name not in gaps),
+      f"every offset, inset and extent resolves to a length: {props}")
+# UIKit reports no cutouts, so every split bar is the whole bar with a
+# zero-width gap at the middle.
+check(all(value == "50%" for value in gaps.values()), f"every gap is the middle one: {gaps}")
+corners = [px(value) for value in report["corners"]]
+check(all(c is not None and c >= 0 for c in corners), f"every corner radius is a length: {report['corners']}")
 if failures:
     sys.exit(1)
 
@@ -167,6 +174,13 @@ check(close(width - right_x - right_w, centred("right", "width")),
       f"the right bar sits {width - right_x - right_w} from the right edge (expected {centred('right', 'width')})")
 check(close(right_y, values["right-top"]) and close(height - right_y - right_h, values["right-bottom"]),
       f"the right bar spans y {right_y}–{right_y + right_h} of {height}")
+first, second = report["split"]
+check(close(first[1], centred("top", "height")) and close(second[1], first[1]),
+      f"the split top bar's halves sit at y {first[1]} and {second[1]}")
+check(close(first[0], values["top-left"]) and close(first[0] + first[2], width / 2)
+      and close(second[0], width / 2) and close(width - second[0] - second[2], values["top-right"]),
+      f"the halves span x {first[0]}–{first[0] + first[2]} and {second[0]}–{second[0] + second[2]}")
+print(f"corner radii (top-left, top-right, bottom-right, bottom-left): {report['corners']}")
 if uikit and values["top-offset"] < safe[0]:
     print(f"note: the top bar sits inside the {safe[0]}px safe-area band, beside the system UI")
 sys.exit(1 if failures else 0)

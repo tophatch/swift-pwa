@@ -964,6 +964,26 @@ the process is still scheduled. A spawned secondary Activity doesn't report —
 it doesn't own the runtime, and its lifecycle would otherwise read as the
 primary's. JS sees the same events through `window.events`.
 
+### Fullscreen, cutouts and corners
+
+**`window.setFullscreen(true)` covers the whole display, cutouts included.**
+The generated Activity sets the cutout mode to always (short edges before
+Android 11) for as long as it is immersive, and puts the old mode back after.
+Left at the default, the choice is the maker's: some letterbox the page away
+from a cutout. The page learns where the cutouts are from the bar-region
+properties
+([javascript-api.md](javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui)).
+The Activity reads Android's declared cutouts from the window insets in CSS px
+and hands them to `bridge.js`. The open document gets them at once, and later
+documents get them from a document-start script, which is replaced whenever
+they change. When it isn't immersive the page sits inside the system bars,
+clear of every cutout, and the properties keep their defaults.
+
+**Corner radii come from the screen's rounded corners** (Android 12+,
+`WindowInsets.getRoundedCorner`). A corner of the page gets the radius only
+when it reaches the screen's corner. In fullscreen that's all four; inside the
+system bars it's usually none.
+
 ### Back, and an Activity that goes while the app stays
 
 **Back leaves element fullscreen before anything else**, as in Chrome. A
@@ -1594,6 +1614,13 @@ WebView shows its own dialog when the `WebChromeClient` doesn't override
 *"The page at …/ says:"* with an OK button.
 
 ## 8. Known limitations
+
+- **A camera hole Android doesn't declare can't be avoided.** A fullscreen page
+  learns about a cutout only from the window insets. The Galaxy Z Fold8's inner
+  screen has a hole a quarter of the way in from its right edge that it doesn't
+  declare, so a fullscreen page draws under it with nothing to say so. The app
+  decides between fullscreen without avoidance and staying inside the system
+  bars. The cover screen's hole is declared, and avoided.
 
 - **Selection gestures from a handle need Android 10 (API 29) or later.**
   Chromium draws each selection handle as its own popup window, which the

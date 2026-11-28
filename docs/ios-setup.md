@@ -681,6 +681,8 @@ top and bottom edges and top to bottom on the sides; every extent was 48.
 | --- | --- | --- | --- | --- |
 | Unfolded, portrait (82 0 34 0) | top | 24 | 16 | 144 |
 | | bottom | 24 | 16 | 16 |
+| | left | 24 | 82 | 34 |
+| | right | 24 | 82 | 34 |
 | Unfolded, landscape (0 84 34 0) | top | 24 | 16 | 84 |
 | | bottom | 24 | 16 | 84 |
 | | left | 24 | 16 | 34 |
@@ -695,9 +697,14 @@ top and bottom edges and top to bottom on the sides; every extent was 48.
 The status cluster accounts for the top bar's end inset of 144 in portrait,
 and for the right bar's start inset of 124 or 174 where the rail runs down the
 side. The cover screen's insets of 2.3 and 17.3 are what UIKit reports there.
-Not measured yet: the side edges in unfolded portrait and in cover landscape,
+In portrait the side regions start below the whole 82pt rail: UIKit doesn't
+let a side bar into it. Not measured yet: the side edges in cover landscape,
 and an iPad window in Stage Manager (where the window controls sit in the
-top-left corner). Check a posture with
+top-left corner). The `--swiftpwa-corner-*-radius` properties come from a hidden view over the
+page whose corners are UIKit's concentric ones (`UICornerConfiguration`
+`.containerConcentric()`, iOS 26+), read with `effectiveRadius(corner:)`. That
+gives the display's radius on an iPhone and the window's own in an iPad window.
+On the Duo, unfolded and in landscape, all four read 55. Check a posture with
 `Scripts/verify-ios-bar-regions.sh --team <id>` over USB. It places a 44pt bar
 on each edge with the documented recipe, checks that each bar sits where the
 properties say, and saves a screenshot of the active display. Rotate or fold

@@ -149,6 +149,19 @@ struct AndroidBundlerUnitTests {
         #expect(!bridge.contains("__SWIFT_PWA__.__deliver(`"))
     }
 
+    @Test("the WebView's insets reach Chromium untouched, and leaving fullscreen hands it none")
+    func webViewInsetsAfterFullscreen() {
+        let bridge = AndroidTemplates.swiftPWABridgeKt()
+        // On Android 9–11 Chromium feeds env(safe-area-inset-*) from its own
+        // OnApplyWindowInsetsListener; setting one on the WebView replaces it.
+        #expect(!bridge.contains("setOnApplyWindowInsetsListener(webView"))
+        #expect(bridge.contains("override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets"))
+        // Inside the system bars the WebView is dispatched no insets, so
+        // without this it keeps the cutout from fullscreen.
+        #expect(bridge
+            .contains("WindowInsetsCompat.CONSUMED.toWindowInsets()?.let { webView.dispatchApplyWindowInsets(it) }"))
+    }
+
     @Test("cleartext_domains: scoped network_security_config + manifest reference only when set")
     func cleartextNetworkConfig() throws {
         // Absent → no config, manifest has no networkSecurityConfig attribute

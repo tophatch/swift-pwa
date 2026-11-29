@@ -1471,6 +1471,7 @@ enum AndroidTemplates {
         import android.view.MotionEvent
         import android.view.View
         import android.view.ViewGroup
+        import android.view.WindowInsets
         import android.webkit.GeolocationPermissions
         import android.webkit.JavascriptInterface
         import android.webkit.PermissionRequest
@@ -1520,6 +1521,9 @@ enum AndroidTemplates {
             /// `{type: "gesture", phase}` for the Swift side.
             var onSelectionEvent: ((JSONObject) -> Unit)? = null
 
+            /// Set by `SwiftPWABridge`; told after each insets dispatch.
+            var onInsetsDispatched: (() -> Unit)? = null
+
             private var selectionActions: List<Pair<String, String>> = emptyList()
             private var fingerDown = false
             private var longPressGesture = false
@@ -1532,6 +1536,15 @@ enum AndroidTemplates {
                     }
                     false
                 }
+            }
+
+            /// Observed here rather than with an `OnApplyWindowInsetsListener`:
+            /// on Android 9–11 Chromium sets one itself in the constructor to
+            /// feed `env(safe-area-inset-*)`, and a second would replace it.
+            override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+                val result = super.dispatchApplyWindowInsets(insets)
+                onInsetsDispatched?.invoke()
+                return result
             }
 
             /// Applies from the next toolbar. Not `invalidate()` on one already
@@ -1900,11 +1913,7 @@ enum AndroidTemplates {
                 // Insets, not layout: going immersive lays the WebView out at
                 // full size before the window has the cutout mode, so the
                 // cutouts only arrive with the insets dispatched after it.
-                // Handed on unchanged to the WebView's own handling.
-                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
-                    view.post { updateGeometry() }
-                    androidx.core.view.ViewCompat.onApplyWindowInsets(view, insets)
-                }
+                (webView as? SwiftPWAWebView)?.onInsetsDispatched = { webView.post { updateGeometry() } }
                 webView.viewTreeObserver.addOnGlobalLayoutListener { updateGeometry() }
 
                 webView.webViewClient = object : WebViewClient() {
@@ -2193,6 +2202,7 @@ enum AndroidTemplates {
                 // page learns where the cutouts are from the bar regions
                 // (`updateGeometry`).
                 val attributes = window.attributes
+                val leaving = !on && cutoutModeBeforeImmersive != null
                 if (on && cutoutModeBeforeImmersive == null) {
                     cutoutModeBeforeImmersive = attributes.layoutInDisplayCutoutMode
                     attributes.layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -2219,6 +2229,16 @@ enum AndroidTemplates {
                         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 } else {
                     controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+                // Back inside the system bars the WebView is dispatched no
+                // insets at all, so Chromium keeps the cutout and bars it was
+                // last given and `env(safe-area-inset-*)` goes on reporting
+                // them (measured, WebView 157). Nothing covers the WebView
+                // now: tell it so.
+                if (leaving) {
+                    webView.post {
+                        WindowInsetsCompat.CONSUMED.toWindowInsets()?.let { webView.dispatchApplyWindowInsets(it) }
+                    }
                 }
             }
 

@@ -979,6 +979,18 @@ documents get them from a document-start script, which is replaced whenever
 they change. When it isn't immersive the page sits inside the system bars,
 clear of every cutout, and the properties keep their defaults.
 
+**Leaving fullscreen gives `env(safe-area-inset-*)` back its zeros.** Once the
+page is back inside the system bars, Android dispatches no insets to the
+WebView at all, so Chromium would go on reporting the cutout and bars it had in
+fullscreen until a cold start (measured, WebView 157). The Activity hands the
+WebView empty insets as it leaves. The Activity observes insets by overriding
+`dispatchApplyWindowInsets`, not by setting a listener on the WebView: on
+Android 9–11 Chromium sets its own listener there to feed
+`env(safe-area-inset-*)`, and a second one would replace it. Check a device
+with `Scripts/verify-android-fullscreen-insets.sh [-s <serial>] <package>`. It
+needs a screen with a declared top cutout, and on a Galaxy Z Fold that means the
+cover screen.
+
 **Corner radii come from the screen's rounded corners** (Android 12+,
 `WindowInsets.getRoundedCorner`). A corner of the page gets the radius only
 when it reaches the screen's corner. In fullscreen that's all four; inside the
@@ -1625,6 +1637,14 @@ WebView shows its own dialog when the `WebChromeClient` doesn't override
   declare, so a fullscreen page draws under it with nothing to say so. The app
   decides between fullscreen without avoidance and staying inside the system
   bars. The cover screen's hole is declared, and avoided.
+
+- **`env(safe-area-inset-*)` in fullscreen on Android 9–11 is unmeasured.**
+  The bar-region properties come from the Activity and work there (measured on
+  an Android 11 emulator). `env()` is Chromium's own value. The Android 11
+  emulator image ships WebView 91, which keeps cutout support behind a feature
+  flag that is off by default, so it reads 0px whatever the app does. A device
+  with a current WebView should report the cutout, but none in the test fleet
+  runs Android 9–11.
 
 - **Selection gestures from a handle need Android 10 (API 29) or later.**
   Chromium draws each selection handle as its own popup window, which the

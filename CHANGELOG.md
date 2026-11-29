@@ -145,6 +145,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Android: `env(safe-area-inset-top)` no longer keeps the cutout after
+  fullscreen ends** (#361). An app that reads a book fullscreen and shows its library
+  inside the system bars found the library's top bar 40px low once a book had
+  been open, until the app was cold-started. Reloading didn't clear it, and
+  neither did toggling `viewport-fit`. The bar regions
+  fall back to `env()` outside fullscreen, so they inherited it too. The
+  cause: once the page is back inside the system bars, Android dispatches no
+  insets to the WebView at all, and Chromium keeps the last ones it was given
+  (logged on a Galaxy Z Fold8, WebView 157). The Activity now hands the WebView
+  empty insets as it leaves immersive, for `window.setFullscreen(false)` and
+  for leaving element fullscreen alike. The same reading of Chromium's source
+  turned up a second fault, which #359 introduced. The insets listener it put
+  on the WebView would replace the listener Chromium sets there on Android
+  9–11 to feed `env()`. Insets are now observed by overriding
+  `dispatchApplyWindowInsets`, which leaves Chromium's listener in place.
+  That half is unmeasured. The Android 11 emulator's WebView 91 keeps cutout
+  support off, and no device in the test fleet runs Android 9–11.
+  `Scripts/verify-android-fullscreen-insets.sh` checks the round trip on a
+  device. On the Fold8's cover screen it passes, and against the previous
+  build it fails (`40px` after).
+
 - **CI: a Windows build whose planner stalls is killed and retried, instead of
   running out the job's time.** On GitHub's Windows runners `swift build` can
   sit on `[Pre-planning 1 / N]` for tens of minutes

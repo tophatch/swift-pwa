@@ -146,9 +146,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Android: `env(safe-area-inset-top)` no longer keeps the cutout after
-  fullscreen ends** (#361). An app that reads a book fullscreen and shows its library
-  inside the system bars found the library's top bar 40px low once a book had
-  been open, until the app was cold-started. Reloading didn't clear it, and
+  fullscreen ends** (#361). An app that reads a book fullscreen and shows its
+  library inside the system bars found the library's top bar 40px low once a
+  book had been open, until the app was cold-started. Reloading didn't clear it, and
   neither did toggling `viewport-fit`. The bar regions
   fall back to `env()` outside fullscreen, so they inherited it too. The
   cause: once the page is back inside the system bars, Android dispatches no

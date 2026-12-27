@@ -5,8 +5,8 @@ import Foundation
 ///
 /// Shared by `deploy` (install + launch and hand back) and `drive` (launch,
 /// read the driver handshake off the app's console, tear down) so both agree on
-/// how a simulator is chosen — the sole booted one, else the first available,
-/// with `--device` naming one explicitly.
+/// how a simulator is chosen — a booted one, else the first one of the newest
+/// iOS runtime, with `--device` naming one explicitly.
 ///
 /// **Every call is bounded.** `simctl` doesn't reliably fail: on a cold machine
 /// it wedges, and a CI job spent 39 minutes inside one `boot` with no output and
@@ -17,6 +17,10 @@ enum SimulatorControl {
     /// Generous, because a first boot on a cold machine legitimately takes a
     /// while — but finite, because the failure mode is "never returns".
     static let bootTimeout: TimeInterval = 300
+    /// As long as the boot, because the first install after one is nearly as
+    /// slow: the simulator is still settling. On GitHub's macOS runners it took
+    /// up to two minutes, against a few seconds for the next install.
+    static let installTimeout: TimeInterval = 300
     static let commandTimeout: TimeInterval = 120
 
     struct Device {
@@ -26,8 +30,8 @@ enum SimulatorControl {
     }
 
     /// Choose the simulator to target: an explicit `--device` (name or UDID,
-    /// booted on demand), else a booted one, else the first available iOS
-    /// simulator (booted on demand).
+    /// booted on demand), else a booted one, else the first simulator of the
+    /// newest available iOS runtime (booted on demand).
     ///
     /// `log` is where phase lines go — stdout for `deploy`, the lifecycle log
     /// for `drive` (whose stdout carries the verb's result).
@@ -79,12 +83,24 @@ enum SimulatorControl {
             "/usr/bin/env", ["xcrun", "simctl", "list", "devices", "available", "-j"],
             timeout: commandTimeout, discardStderr: true
         )
+        return devices(fromSimctlJSON: json)
+    }
+
+    /// Newest iOS runtime first, and `simctl`'s own order within a runtime.
+    ///
+    /// The JSON groups devices by runtime in an object, which decodes to a
+    /// `Dictionary` whose order changes from one process to the next. Without
+    /// the sort, "the first available" was a different iOS version on each run.
+    static func devices(fromSimctlJSON json: String) -> [Device] {
         guard let obj = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
               let byRuntime = obj["devices"] as? [String: [[String: Any]]]
         else { return [] }
+        let runtimes = byRuntime.keys.filter { $0.contains("iOS") }.sorted {
+            $0.compare($1, options: .numeric) == .orderedDescending
+        }
         var result: [Device] = []
-        for (runtime, list) in byRuntime where runtime.contains("iOS") {
-            for entry in list {
+        for runtime in runtimes {
+            for entry in byRuntime[runtime] ?? [] {
                 guard let udid = entry["udid"] as? String, let name = entry["name"] as? String else { continue }
                 result.append(Device(udid: udid, name: name, state: entry["state"] as? String ?? "Shutdown"))
             }
@@ -95,8 +111,39 @@ enum SimulatorControl {
     static func install(app: URL, on udid: String, log: FileHandle = .standardOutput) async throws {
         try await Shell.run(
             "/usr/bin/env", ["xcrun", "simctl", "install", udid, app.path],
-            stdoutTo: log, timeout: commandTimeout
+            stdoutTo: log, timeout: installTimeout
         )
+    }
+
+    /// Why a launch produced no driver port. An app that never started, one that
+    /// died, and one that runs without a driver need different fixes, and
+    /// `simctl` reports none of them as an error.
+    static func launchFailure(
+        appStarted: Bool, exited: Bool, udid: String, timeout: TimeInterval
+    ) -> String {
+        guard appStarted else {
+            return """
+            simulator \(udid) didn't start the app (waited up to \(Int(timeout))s).
+
+            Anything `simctl` said about it is above. If there is nothing, the simulator was most likely \
+            still busy: the first launch after a boot can take over a minute on a slow machine such as a \
+            CI runner. Raise --timeout to allow for it.
+            """
+        }
+        if exited {
+            return """
+            the app exited on simulator \(udid) before announcing a driver port.
+
+            Its own output is above — a `configure` that throws or calls fatalError lands here.
+            """
+        }
+        return """
+        the app launched on simulator \(udid) but didn't announce a driver port within \(Int(timeout))s.
+
+        The control socket is compiled into debug builds only — drop --configuration release. \
+        If this *was* a debug build, the app's own output is above, and a slow machine may need a \
+        longer --timeout.
+        """
     }
 
     /// Kill a running instance, ignoring "wasn't running".

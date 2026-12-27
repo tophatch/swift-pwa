@@ -1028,15 +1028,17 @@ struct LaunchedApp {
             let relay = try SimulatorControl.launchProcess(
                 bundleID: bundleID, on: udid, childEnvironment: childEnvironment, stdout: stdout
             )
-            guard let announcement = handshake.wait(seconds: min(options.timeout, 60)) else {
+            guard let announcement = handshake.wait(seconds: options.timeout, while: { relay.isRunning }) else {
+                let exited = !relay.isRunning
                 relay.terminate()
+                // simctl holds back its "<bundle id>: <pid>" line until the app
+                // prints something or simctl ends, so whether the app started
+                // is only known once the relay has been stopped.
+                let started = handshake.receivesOutput(within: 3)
                 SimulatorControl.terminate(bundleID: bundleID, on: udid)
-                throw DriveError.launch("""
-                the app launched on simulator \(udid) but never announced a driver port.
-
-                The control socket is compiled into debug builds only — drop --configuration release. \
-                If this *was* a debug build, the app's own output is above.
-                """)
+                throw DriveError.launch(SimulatorControl.launchFailure(
+                    appStarted: started, exited: exited, udid: udid, timeout: options.timeout
+                ))
             }
             // The app's loopback is the host's, which is the whole reason this
             // works: connect to 127.0.0.1 on the port it just printed.
@@ -1141,7 +1143,7 @@ struct LaunchedApp {
             console.standardError = FileHandle.standardError
             try console.run()
 
-            guard let announcement = handshake.wait(seconds: min(options.timeout, 60)) else {
+            guard let announcement = handshake.wait(seconds: options.timeout, while: { console.isRunning }) else {
                 console.terminate()
                 throw DriveError.launch("""
                 the app launched on \(target.name) but never announced a driver port.
@@ -1338,7 +1340,7 @@ struct LaunchedApp {
 
         try process.run()
 
-        guard let announcement = handshake.wait(seconds: min(timeout, 60)) else {
+        guard let announcement = handshake.wait(seconds: timeout, while: { process.isRunning }) else {
             // Lead with what actually happened. An app that *exited* almost
             // always died in `configure` — most often because it couldn't find
             // its web bundle — and telling that person to check their build
@@ -1393,10 +1395,12 @@ final class HandshakeReader: @unchecked Sendable {
     private let semaphore = DispatchSemaphore(value: 0)
     private var announcement: Announcement?
     private var pending = ""
+    private var hasOutput = false
 
     func consume(_ data: Data) {
         guard let text = String(data: data, encoding: .utf8) else { return }
         lock.lock()
+        hasOutput = true
         pending += text
         var lines = pending.components(separatedBy: "\n")
         pending = lines.removeLast() // keep the partial tail
@@ -1417,10 +1421,31 @@ final class HandshakeReader: @unchecked Sendable {
         }
     }
 
-    func wait(seconds: TimeInterval) -> Announcement? {
-        guard semaphore.wait(timeout: .now() + seconds) == .success else { return nil }
+    /// Wait for the announcement, giving up at `seconds` or once `isRunning`
+    /// says the process it would come from has ended.
+    func wait(seconds: TimeInterval, while isRunning: () -> Bool) -> Announcement? {
+        let deadline = DispatchTime.now() + seconds
+        while true {
+            // Read before waiting: output written just before an exit can still
+            // be in the pipe, and gets this last slice to arrive.
+            let running = isRunning()
+            if semaphore.wait(timeout: min(deadline, .now() + 0.25)) == .success { break }
+            if !running || DispatchTime.now() >= deadline { return nil }
+        }
         lock.lock(); defer { lock.unlock() }
         return announcement
+    }
+
+    /// Whether anything at all was printed, allowing `seconds` for it to arrive.
+    func receivesOutput(within seconds: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while true {
+            lock.lock()
+            let seen = hasOutput
+            lock.unlock()
+            if seen || Date() >= deadline { return seen }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
     }
 
     /// Parses `swift-pwa driver listening port=51234 token=<hex>`.

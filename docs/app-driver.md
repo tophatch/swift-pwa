@@ -78,9 +78,11 @@ swift-pwa drive shot ready.png --wait "!!document.querySelector('.viewer canvas'
 swift-pwa drive eval "app.state.count" --wait "window.app?.ready" --timeout 60
 ```
 
-`--timeout` (default 60s) bounds the app launch, the page-ready poll and
-`--wait` together. A cold WebKitGTK start under Xvfb on a software renderer can
-take longer than that; raise it rather than assuming a hang.
+`--timeout` (default 60s) bounds the app launch, then the page-ready poll and
+`--wait`. A cold WebKitGTK start under Xvfb on a software renderer can take
+longer than that, and so can the first launch on a freshly booted iOS Simulator;
+raise it rather than assuming a hang. An app that exits before it is ready ends
+the wait at once.
 
 ### Starting on a specific screen
 
@@ -143,7 +145,7 @@ adopter runs, `simctl install`, `simctl launch --console-pty` with the driver en
 var passed through as `SIMCTL_CHILD_SWIFT_PWA_DRIVE`, the handshake read off the
 app's console, then the verb, then `simctl terminate`. Pick a device with
 `--device "iPad Pro 13-inch (M4)"`; otherwise a booted simulator wins, else the
-first available one.
+first one of the newest installed iOS version.
 
 None of that is new machinery in the app — the iOS runtime has started the
 control socket since the driver shipped. What was missing was a way to get a
@@ -156,10 +158,12 @@ One caveat about CI: this path is verified by hand and by an opt-in
 `simulator-drive` job (`workflow_dispatch` or weekly), not on every PR. On a
 GitHub runner the `xcodebuild` underneath it twice ran past 28 minutes and had to
 be killed, while the same app bundles for macOS there in 45 seconds and the same
-simulator run takes ~16s on a local Mac. If you wire `drive --simulator` into
-your own CI, give the step a generous timeout and let its stderr reach the log —
-the phase lines (build → boot → install → launch) are what tell you where a
-stall is.
+simulator run takes ~16s on a local Mac. The first install and launch after a
+boot are slow there too: up to two minutes and over a minute, against seconds for
+the next run. If you wire `drive --simulator` into your own CI, pass
+`--timeout 300`, give the step itself longer than that, and let its stderr reach
+the log — the phase lines (build → boot → install → launch) are what tell you
+where a stall is.
 
 One honest limit, shared with a real device: **synthetic input is refused** —
 `drive info` reports `input.pointer: false`, because iOS exposes no public way to

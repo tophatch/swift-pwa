@@ -330,8 +330,9 @@ enum BundlerError: Error, CustomStringConvertible {
         case let .timedOut(cmd, seconds):
             """
             timed out after \(Int(seconds))s (and was terminated): \(cmd)
-            It produced no result and didn't exit — that's a wedged tool, not a slow one. \
-            `simctl` does this on a cold machine; `xcrun simctl shutdown all` usually clears it.
+            It produced no result and didn't exit, so it was either stuck or very slow. `simctl` can be \
+            either on a cold machine: try again, and if it repeats, `xcrun simctl shutdown all` usually \
+            clears it.
             """
         case let .profileMintFailed(bundleID, team):
             """

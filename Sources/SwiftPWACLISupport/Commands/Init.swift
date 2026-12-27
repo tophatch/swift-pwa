@@ -644,6 +644,10 @@ enum Templates {
         """
     }
 
+    /// The Swift release the generated workflow builds Linux apps with, and the
+    /// one our own CI does (`.github/actions/setup-swift-linux`).
+    static let linuxSwiftRelease = "6.4.4"
+
     /// A ready-to-run GitHub Actions release workflow for the *user's*
     /// app. Pushing a `v*` tag builds the desktop targets in the cloud —
     /// no local Swift / MSVC / GTK toolchains — and attaches the
@@ -705,12 +709,19 @@ enum Templates {
             runs-on: ubuntu-24.04
             steps:
               - uses: actions/checkout@v7
-              - uses: swift-actions/setup-swift@v2
-                with:
-                  # 6.2 is a floor, not a preference: under 6.0.x the GTK4
-                  # backend renders nothing — the window opens on about:blank
-                  # and stays there, with nothing logged. Don't lower it.
-                  swift-version: "6.2"
+              - name: Install Swift
+                # From swift.org, because `swift-actions/setup-swift` has nothing
+                # this new. Raise it when you like, keeping all three parts of the
+                # number; don't go lower.
+                env:
+                  SWIFT_RELEASE: "\(linuxSwiftRelease)"
+                run: |
+                  sudo apt-get update
+                  sudo apt-get install -y libcurl4-openssl-dev libncurses-dev libpython3-dev libxml2-dev
+                  curl -fsSL "https://download.swift.org/swift-$SWIFT_RELEASE-release/ubuntu2404/swift-$SWIFT_RELEASE-RELEASE/swift-$SWIFT_RELEASE-RELEASE-ubuntu24.04.tar.gz" -o /tmp/swift.tar.gz
+                  sudo mkdir -p /opt/swift
+                  sudo tar xzf /tmp/swift.tar.gz -C /opt/swift --strip-components=1
+                  echo "/opt/swift/usr/bin" >> "$GITHUB_PATH"
               - name: Install GTK / WebKitGTK + linuxdeploy
                 run: |
                   sudo apt-get update

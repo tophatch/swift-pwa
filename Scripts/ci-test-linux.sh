@@ -61,8 +61,13 @@
 # against a suite with a genuine failure, the old rule reported "no failures"
 # on 1 run in 5.
 #
-# Requires the bundle to be built first (CI's "Build test targets" step runs
-# `swift build --build-tests`).
+# Requires the tests to be built first (CI's "Build test targets" step runs
+# `swift build --build-tests`). What that leaves depends on the build engine:
+# Swift 6.4's `swiftbuild` makes one `<Target>-test-runner` per test target, and
+# the engine before it one `<package>PackageTests.xctest` holding them all. Each
+# is an executable taking the same arguments, so every one found is run in turn
+# with the same filters. A runner with no matching test ends at once and is
+# passed over; a filter that matches nothing anywhere is an error.
 #
 # Args are swift-testing filters. With none — how CI invokes it — the two
 # backend-agnostic CI targets are used, so CI behavior is unchanged. Passing
@@ -82,9 +87,15 @@ STABLE_POLLS="${CI_TEST_STABLE_POLLS:-16}"   # 16 * 0.5s = 8s quiescent => parke
 # finished run, which is the bug this exists to stop.
 INFLIGHT_POLLS="${CI_TEST_INFLIGHT_POLLS:-120}"
 
-BUNDLE=$(find .build -maxdepth 4 -name '*PackageTests.xctest' -type f 2>/dev/null | head -1)
-if [ -z "${BUNDLE:-}" ]; then
-    echo "::error::test bundle not found under .build — run 'swift build --build-tests' first."
+# `.build/debug` is a link to whichever engine's products were built last, so a
+# tree that has seen both doesn't offer the stale ones.
+BUNDLES=()
+while IFS= read -r found; do BUNDLES+=("$found"); done < <(
+    find -L .build/debug -maxdepth 1 -type f \( -name '*PackageTests.xctest' -o -name '*-test-runner' \) \
+        2>/dev/null | sort
+)
+if [ "${#BUNDLES[@]}" -eq 0 ]; then
+    echo "::error::no test bundle or runner under .build/debug — run 'swift build --build-tests' first."
     exit 1
 fi
 
@@ -99,6 +110,7 @@ ev=$(mktemp)
 log=$(mktemp)
 trap 'rm -f "$ev" "$log"' EXIT
 
+BUNDLE=""      # the one being run
 VERDICT=""     # set by run_once: pass | fail | crash
 STRANDED=""    # testIDs that started and never reported, when we pass anyway
 
@@ -156,34 +168,60 @@ run_once() {
     [ -z "$VERDICT" ] && VERDICT=crash
 }
 
-for attempt in $(seq 1 "$ATTEMPTS"); do
-    echo "::group::test bundle (attempt ${attempt}/${ATTEMPTS})"
-    run_once
-    cat "$log"
-    echo "::endgroup::"
-    case "$VERDICT" in
-        pass)
-            if [ -n "$STRANDED" ]; then
-                # Passing, but say what we couldn't account for. These are
-                # usually a block-buffered tail the exit-hang ate; a test that
-                # genuinely wedged mid-run would look the same, and that is the
-                # one case this verdict can still get wrong (issue #190).
-                echo "::warning::passed on quiescence with $(printf '%s\n' "$STRANDED" | grep -c .) test(s) that started and never reported:"
-                printf '%s\n' "$STRANDED" | sed 's/^/  - /'
-            fi
-            echo "swift-testing run completed with no failures (attempt ${attempt})."
-            exit 0
-            ;;
-        fail)
-            echo "::error::swift-testing reported a test failure:"
-            grep -o '"symbol":"fail","text":"[^"]*"' "$ev" | sed 's/.*"text":"/  - /; s/"$//' | head -20
-            exit 1
-            ;;
-        *)
-            echo "::warning::test process exited without a verdict (swift-corelibs crash-at-exit) on attempt ${attempt} — retrying."
-            ;;
-    esac
+# Runs $BUNDLE to a verdict, retrying a crash. Returns non-zero on a failure.
+run_bundle() {
+    local name attempt
+    name=$(basename "$BUNDLE")
+    for attempt in $(seq 1 "$ATTEMPTS"); do
+        STRANDED=""
+        run_once
+        if [ "$VERDICT" = pass ] && ! grep -q '"kind":"testStarted"' "$ev"; then
+            return 0   # nothing here matches the filters
+        fi
+        echo "::group::${name} (attempt ${attempt}/${ATTEMPTS})"
+        cat "$log"
+        echo "::endgroup::"
+        case "$VERDICT" in
+            pass)
+                RAN=$((RAN + 1))
+                if [ -n "$STRANDED" ]; then
+                    # Passing, but say what we couldn't account for. These are
+                    # usually a block-buffered tail the exit-hang ate; a test that
+                    # genuinely wedged mid-run would look the same, and that is the
+                    # one case this verdict can still get wrong (issue #190).
+                    echo "::warning::passed on quiescence with $(printf '%s\n' "$STRANDED" | grep -c .) test(s) that started and never reported:"
+                    printf '%s\n' "$STRANDED" | sed 's/^/  - /'
+                fi
+                echo "${name}: completed with no failures (attempt ${attempt})."
+                return 0
+                ;;
+            fail)
+                echo "::error::${name} reported a test failure:"
+                grep -o '"symbol":"fail","text":"[^"]*"' "$ev" | sed 's/.*"text":"/  - /; s/"$//' | head -20
+                return 1
+                ;;
+            *)
+                echo "::warning::${name} exited without a verdict (swift-corelibs crash-at-exit) on attempt ${attempt} — retrying."
+                ;;
+        esac
+    done
+    echo "::error::${name} crashed without completing on all ${ATTEMPTS} attempts — treating as a genuine failure."
+    return 1
+}
+
+# Every bundle runs even after one fails, so one report has all the failures.
+RAN=0
+FAILED=()
+for BUNDLE in "${BUNDLES[@]}"; do
+    run_bundle || FAILED+=("$(basename "$BUNDLE")")
 done
 
-echo "::error::the test process crashed without completing on all ${ATTEMPTS} attempts — treating as a genuine failure."
-exit 1
+if [ "${#FAILED[@]}" -gt 0 ]; then
+    echo "::error::failed: ${FAILED[*]}"
+    exit 1
+fi
+if [ "$RAN" -eq 0 ]; then
+    echo "::error::no test matches: ${FILTERS[*]}"
+    exit 1
+fi
+echo "swift-testing run completed with no failures (${RAN} of ${#BUNDLES[@]} bundle(s) had matching tests)."

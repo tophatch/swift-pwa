@@ -65,6 +65,10 @@ echo "=== llama.cpp at $(git -C "$SRC" rev-parse --short HEAD) ==="
 CMAKE_ARGS=(
     -DCMAKE_BUILD_TYPE=Release
     -DBUILD_SHARED_LIBS=OFF
+    # Swift 6.4 links each test target as a shared library, which a static one
+    # can only go into as position-independent code. An app is an executable and
+    # doesn't need it.
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     -DGGML_VULKAN=ON
     -DGGML_OPENMP=OFF
     -DGGML_NATIVE=OFF

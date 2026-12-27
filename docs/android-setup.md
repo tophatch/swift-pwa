@@ -85,6 +85,12 @@ The cross-compile path verified against this repo's `Examples/HelloPWA`:
 > install <major.minor>` resolves to the *latest* patch, which is how you end
 > up there; name the SDK's own version.
 
+> **An Android SDK older than 6.3 needs swift-crypto held back.** swift-crypto 5
+> says it supports Swift 6.2, and 5.4.0 doesn't compile on 6.2.0 (`unknown
+> attribute 'nonexhaustive'`). If you have to stay on such an SDK, add
+> `.package(url: "https://github.com/apple/swift-crypto", "4.0.0" ..< "5.0.0")`
+> to your app's `Package.swift`. It is fine on 6.3.1 and later.
+
 > **On a Mac, the toolchain also has to satisfy Xcode's SDK.** From Xcode 27
 > (Swift 6.4), the macOS SDK passes `-target-arch-variant`, which earlier
 > compilers reject — measured on 6.2 and 6.3.3, both of which then fail to
@@ -105,8 +111,8 @@ The bundler smooths over the toolchain-selection part of that pin:
 > the bundler parses the SDK's version and, when the ambient `swift` isn't
 > already that release, runs the inner `swift build --swift-sdk` under
 > `swiftly run +<major.minor>` itself, which overrides any repo
-> `.swift-version` (this repo pins `6.0`, which would otherwise mispin the
-> Android build). When the ambient toolchain *does* match — the normal case on
+> `.swift-version` (this repo pins `6.4`, which would otherwise mispin a
+> build for another SDK). When the ambient toolchain *does* match — the normal case on
 > a Mac, where the matching release may be one swiftly cannot serve — it is
 > used directly, because `swiftly run` refuses outright for a toolchain it
 > doesn't have rather than falling back. If a requested ABI can't be built, the

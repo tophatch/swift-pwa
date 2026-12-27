@@ -45,6 +45,7 @@ When adding new cases:
 | Updater      | 10    | **macOS ✓**¹   |
 | OAuth        | 2     | **scripted ✓**²|
 | App icons    | 3     | **scripted ✓**³|
+| Haptics      | 1     | not yet walked |
 
 ¹ **macOS cases 1 + 2 verified end-to-end 2026-07-14** against a real
 bundled `Examples/HelloPWA` + the real `AppleUpdater` (ad-hoc and
@@ -185,6 +186,32 @@ alternate → watch the drawer and the pinned icon → `app.icon.set` null.
 and nothing important cropped; themed, it shows the tinted art's shape in
 the palette colour; after `set` the drawer and the pinned icon change within
 a few seconds and the pinned icon still opens the app.
+
+---
+
+## Haptics
+
+### Haptics 1. `navigator.vibrate` on iPhone, Android and a Mac trackpad
+
+**What it covers:** Core Haptics on iPhone, the `VIBRATE` permission on Android,
+and `NSHapticFeedbackManager` on macOS.
+
+**Why human-only:** nothing but a hand can tell whether a device vibrated.
+`navigator.vibrate` returns `true` either way.
+
+**Setup:** a fresh `swift-pwa init` app whose page has a button for each of
+`navigator.vibrate(10)`, `(30)`, `(400)`, `([20, 80, 20])`, and one that calls
+`navigator.vibrate(5000)` and then `navigator.vibrate(0)` a second later. Add an
+`<audio>` element playing a loop.
+
+**Steps:** press each button on an iPhone, an Android phone that isn't in silent
+mode, and a Mac with a Force Touch trackpad → repeat with the audio playing →
+send the app to the background and bring it back → press them again.
+
+**Pass criteria:** on both phones 10 is a light tick, 30 a firmer one, 400 a
+buzz, the pattern two separate taps, and the long one stops after a second. On
+the Mac each pulse is one tap. The audio never pauses or dips, and everything
+still works after the app comes back.
 
 ---
 
@@ -548,6 +575,7 @@ signature handoff aren't covered by per-host unit tests.
 - [ ] **App icons 1.** iOS home-screen styles + the switch's alert
 - [ ] **App icons 2.** macOS icon styles in Finder and the Dock
 - [ ] **App icons 3.** Android themed icon + the launcher swap
+- [ ] **Haptics 1.** `navigator.vibrate` on iPhone, Android and a Mac trackpad
 - [x] **Updater 1.** macOS `.app` auto-update end-to-end ✓ 2026-07-14
 - [x] **Updater 2.** macOS wrong-key rejection ✓ 2026-07-14
 - [x] **Updater 3.** Linux AppImage auto-update end-to-end (+ EXDEV

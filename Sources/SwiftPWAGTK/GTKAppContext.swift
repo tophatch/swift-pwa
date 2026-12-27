@@ -70,6 +70,9 @@
             // by its creator. See `RecordingAudioSession` for the measurements.
             use(AudioSessionPlugin(RecordingAudioSession()))
             use(ClipboardPlugin(SystemClipboard()))
+            // Backs the `navigator.vibrate` fill: WebKitGTK has no Vibration
+            // API, and a Linux desktop has nothing to vibrate.
+            use(HapticsPlugin(NoHaptics()))
         }
 
         @discardableResult

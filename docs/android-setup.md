@@ -1236,6 +1236,10 @@ fire, whatever the network is doing, while every other platform's engine
 tracks the network on its own. It's a normal, install-time permission, so
 nothing is shown to the user.
 
+`VIBRATE` is there for the same reason, and is the same kind of permission:
+without it `navigator.vibrate()` returns `true` and the device stays still. See
+[javascript-api.md](javascript-api.md#navigatorvibrate--a-tick-under-the-finger).
+
 ### 6.1.2. Observing the updater install result
 
 The cross-platform `updater.installAndRelaunch` invoke commits a

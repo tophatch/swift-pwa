@@ -100,6 +100,16 @@ struct AndroidExtraPermissionTests {
         #expect(xml.contains(#"<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>"#))
     }
 
+    /// Chromium's `navigator.vibrate` checks for it and otherwise does nothing,
+    /// while still returning `true` — so a page can't tell.
+    @Test("every app declares VIBRATE, so navigator.vibrate moves the device")
+    func declaresVibrate() {
+        let xml = AndroidTemplates.androidManifestXml(
+            packageId: "com.example.app", label: "App", hasIcon: false
+        )
+        #expect(xml.contains(#"<uses-permission android:name="android.permission.VIBRATE"/>"#))
+    }
+
     /// The built-in list is duplicated by hand from the template's literal
     /// block, so it can drift — and drift here is invisible: a doubled
     /// `<uses-permission>` is legal, merges silently, and nobody notices.

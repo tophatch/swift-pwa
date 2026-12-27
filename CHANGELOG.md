@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`navigator.vibrate()` works on every platform**, so a page can give a light
+  tick with the standard web call. WebKit has no Vibration API, so on iOS there
+  were no haptics to be had, and an unguarded call threw on Apple and Linux. It's
+  now filled there, as `navigator.audioSession` is elsewhere: over Core Haptics
+  on iPhone, over the trackpad on macOS, and as a call that does nothing on
+  Linux. Return values follow Chromium's, including `false` until the user has
+  touched the page. Detail is in
+  [docs/javascript-api.md](docs/javascript-api.md#navigatorvibrate--a-tick-under-the-finger).
+
 ### Fixed
 
+- **Android: `navigator.vibrate()` moves the device.** Chromium checks for the
+  `VIBRATE` permission, which the generated manifest didn't declare. Without it
+  the call returned `true` and did nothing. It's an install-time permission, so
+  the user isn't asked.
 - **`init` indents the end of `App.swift` like the rest of it.** `backgroundColor`
   and `rememberState` landed eight spaces too deep. The Swift files it writes also
   end with a newline now, and a doubled blank line is gone.

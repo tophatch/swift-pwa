@@ -537,6 +537,65 @@
         });
     }
 
+    // --- navigator.vibrate fill ------------------------------------------
+    //
+    // The W3C Vibration API. Chromium ships it, so Android and Windows have it;
+    // WebKit doesn't, so an iPhone app has no haptics and an unguarded
+    // `navigator.vibrate(10)` throws on Apple and Linux.
+    //
+    // The return values follow Chromium, so a page behaves the same on both:
+    // false when the page is hidden or the user hasn't touched it yet, true
+    // otherwise — including on a device with nothing to vibrate.
+    if (IS_TOP && !("vibrate" in navigator)) {
+        let mayBePlaying = false;
+        let warnedAboutActivation = false;
+
+        const send = (pattern) => {
+            mayBePlaying = pattern.length > 0;
+            invoke("__haptics.vibrate", { pattern }).catch((e) => {
+                console.warn("swift-pwa: navigator.vibrate failed:", e && e.message ? e.message : e);
+            });
+        };
+
+        const vibrate = function vibrate(pattern) {
+            if (arguments.length === 0) {
+                throw new TypeError("navigator.vibrate needs a pattern: milliseconds, or an array of them");
+            }
+            // WebIDL: a sequence if it's iterable, otherwise one number. `>>> 0`
+            // is the unsigned long conversion.
+            const isList = typeof pattern === "object" && pattern !== null && Symbol.iterator in pattern;
+            const entries = Array.from(isList ? pattern : [pattern], (value) => value >>> 0);
+
+            if (document.visibilityState !== "visible") return false;
+            const activation = navigator.userActivation;
+            if (activation && !activation.hasBeenActive) {
+                if (!warnedAboutActivation) {
+                    warnedAboutActivation = true;
+                    console.warn(
+                        "swift-pwa: navigator.vibrate did nothing because the user hasn't " +
+                        "touched this page yet. Every platform waits for that."
+                    );
+                }
+                return false;
+            }
+            send(entries);
+            return true;
+        };
+
+        // The spec stops a pattern when the page is hidden.
+        document.addEventListener("visibilitychange", () => {
+            if (mayBePlaying && document.visibilityState !== "visible") send([]);
+        });
+
+        const target = (typeof Navigator === "function" && Navigator.prototype) || navigator;
+        Object.defineProperty(target, "vibrate", {
+            value: vibrate,
+            configurable: true,
+            enumerable: true,
+            writable: true,
+        });
+    }
+
     // --- audio policy diagnostic -----------------------------------------
     //
     // The trap: a page that plays audio without ever setting

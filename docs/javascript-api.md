@@ -1052,6 +1052,37 @@ Two Android notes:
   follows when it loads, so a cover that has to be downloaded never delays the
   controls appearing.
 
+### `navigator.vibrate` — a tick under the finger
+
+The [W3C Vibration API](https://www.w3.org/TR/vibration/), for haptics.
+
+```js
+navigator.vibrate(10);             // a light tick: a word found, a tile placed
+navigator.vibrate(30);             // a firmer one
+navigator.vibrate([20, 80, 20]);   // two taps: on, off, on, in milliseconds
+navigator.vibrate(0);              // stop
+```
+
+It's safe to call on every platform without checking for it first. What the user
+feels depends on the hardware:
+
+| | `navigator.vibrate` | effect |
+| --- | --- | --- |
+| iPhone | filled, over Core Haptics | a pulse up to 30 ms is a single tap, lighter when shorter; a longer one buzzes for its length |
+| iPad | filled | none: no iPad has the hardware |
+| Android | the engine's own | the phone's vibration motor. Nothing in silent mode |
+| macOS | filled, over the trackpad's haptics | one tap per pulse, whatever its length, and only while a finger is on a Force Touch trackpad |
+| Linux (GTK3/GTK4) | filled | none: nothing to vibrate |
+| Windows | the engine's own | none on a PC with nothing to vibrate |
+
+It returns `false`, and does nothing, while the page is hidden or before the user
+has first clicked, tapped or typed in it. Otherwise it returns `true`, even where
+there is nothing to vibrate, so the return value doesn't tell you whether the
+user felt anything. Don't make a tick the only sign that something happened.
+
+Android needs the `VIBRATE` permission, which the generated project declares.
+It's an install-time permission, so the user isn't asked.
+
 ### `setSinkId` — choosing an output device, and where it isn't offered
 
 `HTMLMediaElement.setSinkId()` routes one element's audio to a chosen output.

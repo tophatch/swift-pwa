@@ -53,6 +53,7 @@ ADB=(adb)
 CDP=("$REPO/Scripts/android-cdp-eval.py")
 if [ -n "$SERIAL" ]; then
     ADB=(adb -s "$SERIAL")
+    export ANDROID_SERIAL="$SERIAL"
     CDP+=(-s "$SERIAL")
 fi
 
@@ -155,7 +156,9 @@ echo "mp3: $MP3_URI"
 last_payload() {
     for _ in $(seq 1 30); do
         out=$("${CDP[@]}" "$PKG" "JSON.stringify(window.__opened.at(-1) || null)" 2>/dev/null || true)
-        if [ -n "$out" ] && [ "$out" != '"null"' ]; then echo "$out"; return; fi
+        # A string, and nothing else: until the page has loaded on a slow cold
+        # start, the helper prints the error that `__opened` isn't there.
+        if [[ "$out" == '"'* ]] && [ "$out" != '"null"' ]; then echo "$out"; return; fi
         sleep 0.5
     done
     echo '"null"'

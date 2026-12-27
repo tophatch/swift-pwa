@@ -158,6 +158,8 @@ struct AndroidBundlerUnitTests {
         #expect(bridge.contains("insets.inset(padding)"))
         #expect(bridge.contains("root.immersive = on"))
         #expect(bridge.contains("root.pageCovers = page.optBoolean(\"cover\")"))
+        // A hosted app's page is on its own origin.
+        #expect(bridge.components(separatedBy: "setOf(\"*\")").count - 1 == 2)
         // `theme-color` counts only where the page is behind the icons.
         #expect(bridge.contains("pageThemeIsLight?.takeIf { pageCovers } ?: darkIcons"))
         #expect(bridge.contains("activity.assets.open(\"swift_pwa/viewport-fit.js\")"))

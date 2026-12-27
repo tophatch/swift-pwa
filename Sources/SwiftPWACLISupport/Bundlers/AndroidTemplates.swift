@@ -1729,6 +1729,14 @@ enum AndroidTemplates {
                         val buttons = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
                         window.isNavigationBarContrastEnforced =
                             pageCovers && maxOf(buttons.left, buttons.right, buttons.bottom) > 0
+                    } else {
+                        // Android 9 has no tint of its own, and always buttons.
+                        @Suppress("DEPRECATION")
+                        window.navigationBarColor = when {
+                            !pageCovers -> android.graphics.Color.TRANSPARENT
+                            darkIcons -> android.graphics.Color.WHITE
+                            else -> android.graphics.Color.BLACK
+                        }
                     }
                     insets.inset(padding)
                 }
@@ -2017,15 +2025,17 @@ enum AndroidTemplates {
                 }
 
                 // Whether the page declares `viewport-fit=cover`, and its
-                // `theme-color` (see AndroidViewportFit.swift). Without both
-                // APIs every page stays between the system bars.
+                // `theme-color` (see AndroidViewportFit.swift). From any
+                // origin: a hosted app is the page here, and this carries
+                // nothing else. Without both APIs every page stays between
+                // the system bars.
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
                     WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                 ) {
                     WebViewCompat.addWebMessageListener(
                         webView,
                         "__SwiftPWA__viewport",
-                        setOf("https://swift-pwa.local")
+                        setOf("*")
                     ) { _, message, _, isMainFrame, _ ->
                         if (isMainFrame) {
                             val page = JSONObject(message.data ?: "{}")
@@ -2037,7 +2047,7 @@ enum AndroidTemplates {
                         webView,
                         activity.assets.open("\#(AndroidViewportFit
             .assetPath)").bufferedReader().use { it.readText() },
-                        setOf("https://swift-pwa.local")
+                        setOf("*")
                     )
                 }
 

@@ -17,10 +17,15 @@ public struct RGBColor: Sendable, Equatable {
         self.blue = blue
     }
 
-    /// Whether dark text or icons are the readable ones on this colour: its
-    /// relative luminance is over half.
+    /// Whether black stands out from this colour more than white does, by WCAG's
+    /// contrast ratio: so whether text and icons on it should be dark.
     package var isLight: Bool {
-        0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.5
+        /// sRGB stores a channel gamma-encoded; light adds up linearly.
+        func linear(_ channel: Double) -> Double {
+            channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05)
     }
 
     /// Parse a hex string. Returns `nil` for anything that isn't 3- or

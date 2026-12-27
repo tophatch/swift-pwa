@@ -74,7 +74,7 @@ struct DoctorJDKTests {
         #expect(check.fix?.contains("brew install") == false)
     }
 
-    @Test("an ambient JDK outside the range asks for JAVA_HOME as well as an install", arguments: [11, 28, 30])
+    @Test("an ambient JDK outside the range asks for JAVA_HOME as well as an install", arguments: [8, 11, 28, 30])
     func ambientUnsupported(major: Int) {
         let check = Doctor.jdkCheck(java: .ambient, ambient: ("$JAVA_HOME (/jdk)", major), installed: (Self.jbr, 28))
         #expect(!check.ok)

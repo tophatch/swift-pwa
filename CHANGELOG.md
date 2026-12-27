@@ -58,7 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dark icons (5.7:1) where it had light ones (3.7:1). From target API 35 Android
   draws every app behind the bars, so the choice was between this and padding
   every page. The layout is the same on every Android version and target. The
-  keyboard still shrinks the page. Measured on a Galaxy Z Fold8 with
+  keyboard still shrinks the page. Measured on a Galaxy Z Fold8 and Tab S10+
+  (Android 17) and a Pixel 3a (Android 12) with
   `Scripts/verify-android-viewport-fit.sh`. Detail:
   [docs/android-setup.md](docs/android-setup.md#the-system-bars-and-viewport-fit).
 - **Picture in picture on macOS, opt-in with `macos.picture_in_picture`**

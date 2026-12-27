@@ -157,6 +157,7 @@ def keyboard(name, before):
     down = read(1.5)
     check(f"keyboard, {name}", up["h"] < before["h"] - 100 and bottom <= up["h"] and up["bottom"] == 0 and same(before, down),
           f"{show(up)}, field ends at {bottom:g}, then {show(down)}")
+    return up["h"]
 
 # How much of the space the bars take is above the page: where a tap lands.
 BAR_SHARE = cover["top"] / (cover["top"] + cover["bottom"])
@@ -164,7 +165,7 @@ fullscreen("plain", plain)
 keyboard("plain", plain)
 cover = go("cover.html")
 fullscreen("cover", cover)
-keyboard("cover", cover)
+covered = keyboard("cover", cover)
 
 def dark_icons():
     # Our window's block, up to the next one's.
@@ -200,7 +201,9 @@ icons = [
 check("icons, cover", all(got == want for _, got, want in icons),
       "; ".join(f"{name}: {'dark' if got else 'light'}" for name, got, _ in icons))
 # A query whose answer changes under the page: the keyboard makes it short.
-tall = theme(("#1e3a8a", ' media="(min-height: 500px)"'), ("#fde68a", ""))
+# Halfway between the two heights, which no fixed number is on every device.
+limit = round((cover["h"] + covered) / 2)
+tall = theme(("#1e3a8a", f' media="(min-height: {limit}px)"'), ("#fde68a", ""))
 subprocess.run(["adb", "shell", "input", "tap", *map(str, field_at(cover))], check=True)
 time.sleep(2)
 short = dark_icons()

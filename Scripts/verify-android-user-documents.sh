@@ -42,7 +42,7 @@ while getopts "s:k" opt; do
 done
 
 ADB=(adb)
-[ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
+[ -n "$SERIAL" ] && { ADB=(adb -s "$SERIAL"); export ANDROID_SERIAL="$SERIAL"; }
 
 WORK="${TMPDIR:-/tmp}/swift-pwa-android-user-docs"
 APP="DocsCheck"

@@ -24,6 +24,7 @@ doesn't otherwise have.
 """
 
 import argparse
+import atexit
 import base64
 import json
 import os
@@ -110,7 +111,8 @@ def main():
     ap.add_argument("package", help="the app's Android package id")
     ap.add_argument("expressions", nargs="+", help="JavaScript to evaluate, in order")
     ap.add_argument("-s", "--serial", help="adb device serial (default: the only device)")
-    ap.add_argument("--port", type=int, default=9222, help="local forward port (default 9222)")
+    ap.add_argument("--port", type=int, default=0,
+                    help="local forward port, left in place afterwards (default: a free one, for this run only)")
     ap.add_argument(
         "--timeout",
         type=float,
@@ -123,9 +125,13 @@ def main():
     if not pid:
         sys.exit(f"{args.package} is not running — launch it first")
     # The abstract socket is bound to the process at creation, so the
-    # forward is re-established on every run rather than assumed.
-    adb("forward", f"tcp:{args.port}",
-        f"localabstract:webview_devtools_remote_{pid[0]}", serial=args.serial)
+    # forward is re-established on every run rather than assumed. A port of
+    # its own keeps runs against two devices from reading each other's pages.
+    chosen = adb("forward", f"tcp:{args.port}",
+                 f"localabstract:webview_devtools_remote_{pid[0]}", serial=args.serial)
+    if args.port == 0:
+        args.port = int(chosen)
+        atexit.register(adb, "forward", "--remove", f"tcp:{args.port}", serial=args.serial)
 
     with urllib.request.urlopen(f"http://localhost:{args.port}/json", timeout=10) as r:
         targets = json.load(r)

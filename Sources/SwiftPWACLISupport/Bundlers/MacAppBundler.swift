@@ -492,7 +492,7 @@ enum Shell {
     /// first-launch) — a probe must never hang the checker.
     static func capture(
         _ executable: String, _ arguments: [String],
-        cwd: URL? = nil, timeout: TimeInterval? = nil, discardStderr: Bool = false
+        cwd: URL? = nil, timeout: TimeInterval? = nil, discardStderr: Bool = false, includeStderr: Bool = false
     ) async throws -> String {
         let task = Process()
         task.executableURL = try resolveExecutable(executable)
@@ -503,7 +503,12 @@ enum Shell {
         // Surface a tool's own diagnostics by default; `doctor` discards
         // them (it only wants the probe's success / stdout, not noisy
         // banners from a half-configured toolchain).
-        task.standardError = discardStderr ? FileHandle.nullDevice : FileHandle.standardError
+        // `includeStderr` is for the few that answer there, like `java -version`.
+        if includeStderr {
+            task.standardError = stdout
+        } else {
+            task.standardError = discardStderr ? FileHandle.nullDevice : FileHandle.standardError
+        }
         flushOwnOutput()
         try task.run()
         let command = ([executable] + arguments).joined(separator: " ")

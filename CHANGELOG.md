@@ -53,7 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the tag changes on Android**, so check that its headers and footers use
   `env()`, and give it a `<meta name="theme-color">` if it is dark at the top.
   The status bar's icons go by that colour while the page is behind them, and by
-  `window.background_color` otherwise. From target API 35 Android
+  `window.background_color` otherwise. Dark or light is now whichever contrasts
+  more with the colour, for both, so some mid-tones change: a `#1e88e5` blue gets
+  dark icons (5.7:1) where it had light ones (3.7:1). From target API 35 Android
   draws every app behind the bars, so the choice was between this and padding
   every page. The layout is the same on every Android version and target. The
   keyboard still shrinks the page. Measured on a Galaxy Z Fold8 with

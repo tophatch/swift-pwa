@@ -168,21 +168,30 @@ enum AndroidToolchain {
     }
 
     /// Major version of the `java` on PATH, or nil when it can't be told.
-    /// `--version`, not `-version`: it prints to stdout, which is what
-    /// `capture` reads. JDK 8 doesn't have it, so an 8 reads as unknown.
+    /// `-version`, not `--version`, which JDK 8 doesn't have.
     static func ambientJavaMajor() async -> Int? {
-        let output = try? await Shell.capture("java", ["--version"], timeout: 15, discardStderr: true)
+        let output = try? await Shell.capture("java", ["-version"], timeout: 15, includeStderr: true)
         return output.flatMap(jdkMajorVersion(fromVersionOutput:))
     }
 
-    /// Pure parse of `java --version`, whose first line is
-    /// `openjdk 25.0.4.1 2026-08-18` (or `java 21.0.5 …` from Oracle).
+    /// Pure parse of `java -version`: `openjdk version "25.0.4.1" 2026-08-18`,
+    /// or `java version "1.8.0_402"` from a JDK 8. Not always the first line:
+    /// `JAVA_TOOL_OPTIONS` is announced above it.
     static func jdkMajorVersion(fromVersionOutput output: String) -> Int? {
-        guard let line = output.split(whereSeparator: \.isNewline).first else { return nil }
-        let words = line.split(separator: " ")
-        guard words.count > 1 else { return nil }
-        // An early-access build has no dots: `openjdk 26-ea`.
-        return Int(words[1].prefix(while: \.isNumber))
+        for line in output.split(whereSeparator: \.isNewline) {
+            guard let start = line.range(of: " version \"") else { continue }
+            return jdkMajorVersion(fromVersion: line[start.upperBound...].prefix { $0 != "\"" })
+        }
+        return nil
+    }
+
+    /// `17.0.19` → 17, `26-ea` → 26, and the old `1.8.0_402` → 8.
+    private static func jdkMajorVersion(fromVersion version: some StringProtocol) -> Int? {
+        let parts = version.split(separator: ".")
+        func number(_ index: Int) -> Int? {
+            parts.indices.contains(index) ? Int(parts[index].prefix(while: \.isNumber)) : nil
+        }
+        return number(0) == 1 ? number(1) : number(0)
     }
 
     /// The best installed JDK, ignoring what's ambient. Ranked by
@@ -270,11 +279,7 @@ enum AndroidToolchain {
         for line in release.split(whereSeparator: \.isNewline) {
             guard line.hasPrefix("JAVA_VERSION=") else { continue }
             let value = line.dropFirst("JAVA_VERSION=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-            let parts = value.split(separator: ".")
-            guard let first = parts.first.flatMap({ Int($0) }) else { return nil }
-            // 1.8.0_402 → 8; anything else is already the major.
-            if first == 1 { return parts.dropFirst().first.flatMap { Int($0) } }
-            return first
+            return jdkMajorVersion(fromVersion: value)
         }
         return nil
     }

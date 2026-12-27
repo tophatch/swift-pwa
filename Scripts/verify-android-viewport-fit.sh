@@ -142,12 +142,15 @@ def fullscreen(name, before):
     js("__SWIFT_PWA__.invoke('window.setFullscreen', { on: false }).then(() => 1)"); after = read(1.5)
     check(f"fullscreen, {name}", full["h"] >= full["screen"] - 1 and same(before, after), f"{show(full)}, then {show(after)}")
 
-def keyboard(name, before):
-    # A real tap: a page can't open the keyboard by focusing a field itself.
+def field_at(before):
     x, y = js("(() => { const r = document.getElementById('field').getBoundingClientRect();"
               " return JSON.stringify([(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]); })()")
     dy = 0 if before["top"] else js("(screen.height - innerHeight) * devicePixelRatio") * BAR_SHARE
-    subprocess.run(["adb", "shell", "input", "tap", str(int(x)), str(int(y + dy))], check=True)
+    return int(x), int(y + dy)
+
+def keyboard(name, before):
+    # A real tap: a page can't open the keyboard by focusing a field itself.
+    subprocess.run(["adb", "shell", "input", "tap", *map(str, field_at(before))], check=True)
     up = read(2)
     bottom = js("document.getElementById('field').getBoundingClientRect().bottom")
     subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True)
@@ -192,9 +195,20 @@ icons = [
     ("dark, as oklch", theme(("oklch(0.3 0.1 260)", "")), False),
     ("invalid, then dark", theme(("nonsense", ""), ("#1e3a8a", "")), False),
     ("dark for another scheme, then light", theme(("#1e3a8a", ' media="not all"'), ("#fde68a", "")), True),
+    ("mid-tone green", theme(("#00b100", "")), True),
 ]
 check("icons, cover", all(got == want for _, got, want in icons),
       "; ".join(f"{name}: {'dark' if got else 'light'}" for name, got, _ in icons))
+# A query whose answer changes under the page: the keyboard makes it short.
+tall = theme(("#1e3a8a", ' media="(min-height: 500px)"'), ("#fde68a", ""))
+subprocess.run(["adb", "shell", "input", "tap", *map(str, field_at(cover))], check=True)
+time.sleep(2)
+short = dark_icons()
+subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True)
+time.sleep(1.5)
+again = dark_icons()
+check("icons, media", (tall, short, again) == (False, True, False),
+      f"tall page: {'dark' if tall else 'light'}; short: {'dark' if short else 'light'}; tall: {'dark' if again else 'light'}")
 theme(("#1e3a8a", ""))
 go("index.html")
 after = dark_icons()

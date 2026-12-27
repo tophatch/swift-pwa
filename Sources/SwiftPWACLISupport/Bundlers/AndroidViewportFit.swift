@@ -12,7 +12,9 @@
 /// one, and not before: a page that covers, navigating to another that does,
 /// would otherwise shrink and grow again on the way.
 ///
-/// Staged next to bridge.js and injected the same way, top frame only.
+/// Staged next to bridge.js. Unlike it, this goes to a page of any origin, so a
+/// hosted web app (`WindowContent.remote`) is laid out by the same rules: all it
+/// can say is how to place itself and shade the icons over it. Top frame only.
 enum AndroidViewportFit {
     static let assetPath = "swift_pwa/viewport-fit.js"
 
@@ -28,12 +30,27 @@ enum AndroidViewportFit {
           context.fillStyle = fill;
           context.fillRect(0, 0, 1, 1);
         }
-        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 127.5;
+        const [red, green, blue] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
+          const channel = byte / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05);
+      };
+      // Each query a tag has asked, kept so its answer changing is heard.
+      const queries = new Map();
+      const applies = (media) => {
+        if (!media) return true;
+        if (!queries.has(media)) {
+          const query = matchMedia(media);
+          query.addEventListener('change', () => report(document.readyState !== 'loading'));
+          queries.set(media, query);
+        }
+        return queries.get(media).matches;
       };
       // The first one that applies, unlike viewport.
       const themeColor = () => [...document.querySelectorAll('meta[name="theme-color" i]')]
-        .find((meta) => (!meta.media || matchMedia(meta.media).matches) && CSS.supports('color', meta.content))
+        .find((meta) => applies(meta.media) && CSS.supports('color', meta.content))
         ?.content;
       const report = (parsed) => {
         // With several, the last one applies.
@@ -65,9 +82,6 @@ enum AndroidViewportFit {
       changes.observe(document, { childList: true });
       if (document.documentElement) changes.observe(document.documentElement, { childList: true });
       watch();
-      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-        report(document.readyState !== 'loading');
-      });
       addEventListener('DOMContentLoaded', () => {
         changes.observe(document.documentElement, { childList: true });
         watch();

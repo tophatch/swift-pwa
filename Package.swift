@@ -1149,11 +1149,11 @@ if ProcessInfo.processInfo.environment["SWIFT_PWA_ONNXRUNTIME"] != nil {
     // pinned download machinery SwiftPWALlama uses, modality-agnostic. Plain
     // Foundation, cross-platform, no gating.
 
-    /// The ONNX Runtime module dependencies (per-platform, plus the GPU swap on
-    /// Windows). Shared by the ONNX tier target (`SwiftPWAONNX`, which owns the
-    /// runtime wrapper + linkage) and, for `canImport` gating in their own
-    /// sources, the backend targets that consume it (`SwiftPWASegmentation`,
-    /// `SwiftPWAImageEdit`).
+    // The ONNX Runtime module dependencies (per-platform, plus the GPU swap on
+    // Windows). Shared by the ONNX tier target (`SwiftPWAONNX`, which owns the
+    // runtime wrapper + linkage) and, for `canImport` gating in their own
+    // sources, the backend targets that consume it (`SwiftPWASegmentation`,
+    // `SwiftPWAImageEdit`).
     func onnxRuntimeModuleDependencies() -> [Target.Dependency] {
         var deps: [Target.Dependency] = []
         #if os(macOS)

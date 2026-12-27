@@ -145,14 +145,14 @@
                   png.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             else { return nil }
 
-            /// IHDR is the first chunk, so width and height are at fixed
-            /// offsets, big-endian.
+            // IHDR is the first chunk, so width and height are at fixed
+            // offsets, big-endian.
             func dimension(at offset: Int) -> Int {
                 (0 ..< 4).reduce(0) { $0 << 8 | Int(png[offset + $1]) }
             }
-            /// An entry's size field is one byte, where 0 means 256. Anything
-            /// larger is declared as 256 and scaled from the real PNG, which is
-            /// what the loader reads for the actual pixels anyway.
+            // An entry's size field is one byte, where 0 means 256. Anything
+            // larger is declared as 256 and scaled from the real PNG, which is
+            // what the loader reads for the actual pixels anyway.
             func sizeByte(_ value: Int) -> UInt8 {
                 value >= 256 || value <= 0 ? 0 : UInt8(value)
             }

@@ -75,7 +75,7 @@
         }
 
         @Test("a missing or non-directory source throws notReadable")
-        func sourceMustBeDirectory() async throws {
+        func sourceMustBeDirectory() async {
             let work = tmp(); defer { try? FileManager.default.removeItem(at: work) }
             let zip = work.appendingPathComponent("out.zip")
             await #expect(throws: ArchiveError.self) {

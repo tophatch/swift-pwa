@@ -430,8 +430,10 @@
         {
             guard let download else {
                 return AsyncThrowingStream {
-                    $0.finish(throwing: AIError
-                        .unsupportedPlatform("this backend was constructed with fixed model paths"))
+                    $0.finish(
+                        throwing: AIError
+                            .unsupportedPlatform("this backend was constructed with fixed model paths")
+                    )
                 }
             }
             let (downloader, files) = download

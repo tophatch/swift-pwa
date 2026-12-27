@@ -69,9 +69,9 @@ final class AgentSession: Sendable {
     private func dispatch(_ request: AgentRequest) async throws -> JSONValue {
         switch request.cmd {
         case "describe":
-            return await describe()
+            await describe()
         case "call":
-            return try await call(request.payload ?? .object([:]))
+            try await call(request.payload ?? .object([:]))
         default:
             throw BridgeError(
                 code: AgentError.command,

@@ -1,9 +1,9 @@
 import Foundation
+@testable import SwiftPWACore
+import Testing
 #if canImport(ImageIO)
     import ImageIO
 #endif
-@testable import SwiftPWACore
-import Testing
 
 /// The mark is drawn rather than shipped as bytes, so its geometry and the
 /// hand-rolled PNG writer both need checking here — there's no image library in

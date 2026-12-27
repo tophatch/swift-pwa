@@ -111,11 +111,11 @@ enum LlamaLinuxArtifact {
         // is the host arch, and it's portable (no `uname`, which isn't in scope
         // on Windows where this file still has to compile).
         #if arch(x86_64)
-            return "x86_64"
+            "x86_64"
         #elseif arch(arm64)
-            return "aarch64"
+            "aarch64"
         #else
-            return "unknown"
+            "unknown"
         #endif
     }
 

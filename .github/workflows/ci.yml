@@ -1460,7 +1460,7 @@ jobs:
       # unrelated PR. Bump this in lockstep with a `swiftformat .` reformat.
       - name: Install swiftformat
         env:
-          SWIFTFORMAT_VERSION: 0.61.1
+          SWIFTFORMAT_VERSION: 0.64.8
         run: |
           curl -fsSL "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip" -o /tmp/swiftformat.zip
           unzip -o /tmp/swiftformat.zip -d /tmp/swiftformat

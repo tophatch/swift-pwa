@@ -66,7 +66,7 @@ struct SystemFsZipSourceTests {
     }
 
     @Test("extractZip rejects a content:// destination (SAF has no writable tree)")
-    func extractZipRejectsContentDestination() async throws {
+    func extractZipRejectsContentDestination() async {
         let ex = RecordingExtractor()
         let fs = SystemFs(extractor: ex)
         await #expect(throws: BridgeError.self) {

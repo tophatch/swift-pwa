@@ -1,10 +1,10 @@
 import Foundation
-#if canImport(JavaScriptCore)
-    import JavaScriptCore
-#endif
 @testable import SwiftPWACLISupport
 @testable import SwiftPWACore
 import Testing
+#if canImport(JavaScriptCore)
+    import JavaScriptCore
+#endif
 
 /// The JS-literal escaping behind `drive eval`'s promise awaiting.
 ///

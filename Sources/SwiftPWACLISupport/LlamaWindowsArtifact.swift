@@ -138,11 +138,11 @@ enum LlamaWindowsArtifact {
         // token matches the `windows` arch vocabulary (x64 / arm64), not the
         // Linux `x86_64` / `aarch64`.
         #if arch(x86_64)
-            return "x64"
+            "x64"
         #elseif arch(arm64)
-            return "arm64"
+            "arm64"
         #else
-            return "unknown"
+            "unknown"
         #endif
     }
 

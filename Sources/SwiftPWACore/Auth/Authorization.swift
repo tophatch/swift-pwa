@@ -54,9 +54,9 @@ public enum AuthorizationPlatform: Sendable, Equatable {
     /// This build's platform.
     public static var current: AuthorizationPlatform {
         #if os(iOS) || os(Android)
-            return .mobile
+            .mobile
         #else
-            return .desktop
+            .desktop
         #endif
     }
 }
@@ -89,11 +89,11 @@ public extension AuthorizationRedirect {
     ) throws -> AuthorizationRedirect {
         switch requested {
         case .loopback, .scheme:
-            return requested
+            requested
         case .auto:
             switch platform {
             case .desktop:
-                return .loopback
+                .loopback
             case .mobile:
                 throw BridgeError(
                     code: BridgeError.authRedirect,

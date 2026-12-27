@@ -408,8 +408,8 @@ enum Templates {
         let width = String(format: "%g", window.width)
         let height = String(format: "%g", window.height)
         let name = structName
-        /// A hex colour as a Swift string literal, escaped for the generated
-        /// source.
+        // A hex colour as a Swift string literal, escaped for the generated
+        // source.
         func swiftLiteral(_ hex: String) -> String {
             let escaped = hex.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
             return "\"\(escaped)\""

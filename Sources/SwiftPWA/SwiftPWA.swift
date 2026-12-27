@@ -4,6 +4,7 @@
 //
 // Users only ever import `SwiftPWA`.
 
+import Foundation
 @_exported import SwiftPWACore
 
 #if canImport(WebKit) && (os(macOS) || os(iOS))
@@ -15,8 +16,6 @@
 #elseif os(Android)
     @_exported import SwiftPWAAndroid
 #endif
-
-import Foundation
 
 public enum SwiftPWA {
     /// Returns the platform-appropriate `AppRuntime`. Throws on

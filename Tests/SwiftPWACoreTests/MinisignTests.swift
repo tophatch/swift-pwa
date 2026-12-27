@@ -32,7 +32,7 @@ struct MinisignTests {
     }
 
     @Test("Public key with the wrong byte length throws a length error")
-    func publicKeyWrongLength() throws {
+    func publicKeyWrongLength() {
         var blob = Data()
         blob.append(contentsOf: "Ed".utf8)
         // 8 + 16 = 24 bytes after algo, not 8 + 32.

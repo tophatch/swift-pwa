@@ -175,7 +175,7 @@ struct WindowsIconTests {
         let (px, w, h) = decodePNG(out)
         #expect(w == 16)
         #expect(h == 16)
-        /// A flat colour survives the box filter within rounding tolerance.
+        // A flat colour survives the box filter within rounding tolerance.
         func near(_ a: UInt8, _ b: UInt8) -> Bool { abs(Int(a) - Int(b)) <= 1 }
         #expect(near(px[0], 255))
         #expect(near(px[1], 128))

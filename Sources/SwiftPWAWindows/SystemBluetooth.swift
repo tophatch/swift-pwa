@@ -26,13 +26,15 @@
                     var reason: UnsafeMutablePointer<CChar>?
                     let available = swiftpwa_ble_available(&reason)
                     defer { swiftpwa_ble_free_string(reason) }
-                    continuation.resume(returning: available != 0
-                        ? .available
-                        : BLEAvailability(
-                            isAvailable: false,
-                            reason: reason.map { String(cString: $0) }
-                                ?? "Bluetooth isn't available on this machine right now"
-                        ))
+                    continuation.resume(
+                        returning: available != 0
+                            ? .available
+                            : BLEAvailability(
+                                isAvailable: false,
+                                reason: reason.map { String(cString: $0) }
+                                    ?? "Bluetooth isn't available on this machine right now"
+                            )
+                    )
                 }
             }
         }
@@ -94,9 +96,11 @@
                         let message = error.map { String(cString: $0) }
                             ?? "the peripheral could not be reached"
                         swiftpwa_ble_free_string(error)
-                        continuation.resume(throwing: message.contains("no peripheral")
-                            ? BLEError.notFound(message)
-                            : BLEError.unavailable(message))
+                        continuation.resume(
+                            throwing: message.contains("no peripheral")
+                                ? BLEError.notFound(message)
+                                : BLEError.unavailable(message)
+                        )
                         return
                     }
                     link.adopt(handle)

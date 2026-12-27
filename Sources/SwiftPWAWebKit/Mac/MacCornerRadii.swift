@@ -2,6 +2,7 @@
     import AppKit
     import SwiftPWACore
 
+    @MainActor
     extension CornerRadii {
         /// Lays an inert view over `page` whose corners are concentric with
         /// the window's, and reports its effective radii whenever AppKit says
@@ -9,7 +10,6 @@
         /// and next to nothing at its top corners while a title bar sits above
         /// them. Nothing before macOS 27, which has no concentric corners, and
         /// nothing from an SDK older than the macOS 27 one (Swift 6.4).
-        @MainActor
         static func installProbe(over page: NSView, onChange: @escaping @MainActor (CornerRadii) -> Void) {
             #if compiler(>=6.4)
                 if #available(macOS 27, *) {

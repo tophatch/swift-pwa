@@ -254,12 +254,12 @@ enum PersonalTeamProfileMinter {
         // re-sign step signs with the profile's own entitlements.
         var entitlementsURL: URL?
         if let xml = try? await Shell.capture(
-            "/usr/bin/env", ["security", "cms", "-D", "-i", profileDest.path], discardStderr: true
-        ),
-            let data = xml.data(using: .utf8),
-            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-            let ent = IOSSigning.entitlements(from: plist),
-            let entData = try? PropertyListSerialization.data(fromPropertyList: ent, format: .xml, options: 0)
+               "/usr/bin/env", ["security", "cms", "-D", "-i", profileDest.path], discardStderr: true
+           ),
+           let data = xml.data(using: .utf8),
+           let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+           let ent = IOSSigning.entitlements(from: plist),
+           let entData = try? PropertyListSerialization.data(fromPropertyList: ent, format: .xml, options: 0)
         {
             let dest = scratch.appendingPathComponent("swift-pwa-minted-\(bundleID).entitlements")
             try? entData.write(to: dest)

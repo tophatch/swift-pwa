@@ -87,7 +87,7 @@ public enum PKCE {
 
     static func sha256(_ data: Data) -> Data {
         #if canImport(CryptoKit) || canImport(Crypto)
-            return Data(SHA256.hash(data: data))
+            Data(SHA256.hash(data: data))
         #else
             // Unreachable on all five supported platforms — every one of them
             // links CryptoKit or swift-crypto. Kept as a compile-time guard so

@@ -37,8 +37,10 @@
 
     @Suite(
         "GTK tray (StatusNotifierItem)",
-        .enabled(if: ProcessInfo.processInfo.environment["SWIFT_PWA_LINUX_GUI"] == "1"
-            && ProcessInfo.processInfo.environment["DBUS_SESSION_BUS_ADDRESS"] != nil),
+        .enabled(
+            if: ProcessInfo.processInfo.environment["SWIFT_PWA_LINUX_GUI"] == "1"
+                && ProcessInfo.processInfo.environment["DBUS_SESSION_BUS_ADDRESS"] != nil
+        ),
         .serialized
     )
     @MainActor

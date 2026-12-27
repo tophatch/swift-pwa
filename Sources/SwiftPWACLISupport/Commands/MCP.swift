@@ -1,9 +1,9 @@
 import ArgumentParser
+import Foundation
+import SwiftPWACore
 #if canImport(CStbImage)
     import CStbImage // screenshot downscaling — see `PNGScaler`
 #endif
-import Foundation
-import SwiftPWACore
 
 /// Serves the app driver's verbs as **MCP tools** over stdio, so an agent can
 /// change a stylesheet, screenshot the webview, and look at the result — with

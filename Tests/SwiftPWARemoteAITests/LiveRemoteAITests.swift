@@ -63,8 +63,10 @@ struct LiveRemoteAITests {
         #expect(inputs.contains { $0.type == "COMBO" && !($0.options ?? []).isEmpty })
         for input in inputs.prefix(40) {
             let range = input.min.map { "[\($0)…\(input.max ?? 0)]" } ?? ""
-            print("  #\(input.nodeID) \(input.nodeClass).\(input.inputName): \(input.type ?? "?") \(range)"
-                + (input.isImage ? " [image]" : ""))
+            print(
+                "  #\(input.nodeID) \(input.nodeClass).\(input.inputName): \(input.type ?? "?") \(range)"
+                    + (input.isImage ? " [image]" : "")
+            )
         }
     }
 
@@ -102,9 +104,11 @@ struct LiveRemoteAITests {
 
     @Test(
         "ComfyUI: runWorkflow with an uploaded image (img2img / upscale / edit)",
-        .enabled(if: comfyURL != nil
-            && env["SWIFT_PWA_LIVE_COMFY_IMAGE_WORKFLOW"] != nil
-            && env["SWIFT_PWA_LIVE_COMFY_INPUT_IMAGE"] != nil)
+        .enabled(
+            if: comfyURL != nil
+                && env["SWIFT_PWA_LIVE_COMFY_IMAGE_WORKFLOW"] != nil
+                && env["SWIFT_PWA_LIVE_COMFY_INPUT_IMAGE"] != nil
+        )
     )
     func comfyImageWorkflowLive() async throws {
         let url = try #require(Self.comfyURL)
@@ -144,8 +148,10 @@ struct LiveRemoteAITests {
         #expect(schema.inputs.allSatisfy { $0.key.contains("/") }) // "<node>/<input>"
         #expect(schema.inputs.contains { $0.type == .int && $0.max != nil })
         for field in schema.inputs.prefix(30) {
-            print("  \(field.key)  [\(field.type.rawValue)] \(field.label ?? "")"
-                + (field.options.map { " opts=\($0.count)" } ?? ""))
+            print(
+                "  \(field.key)  [\(field.type.rawValue)] \(field.label ?? "")"
+                    + (field.options.map { " opts=\($0.count)" } ?? "")
+            )
         }
     }
 
@@ -193,9 +199,11 @@ struct LiveRemoteAITests {
         // Persist so the runtime-path output can be eyeballed (the older
         // provider tests write remote-comfy*.png; this writes remote-runtime-run.png).
         try assertImage(AIGenerateImageResult(images: [image], backend: "comfyui-runtime"), label: "runtime-run")
-        print("[runtime.run] seed=\(seed) dims=\(imageEvent?.width ?? 0)x\(imageEvent?.height ?? 0) "
-            +
-            "fineProgress=\(fineProgress)/\(lastMax.map { Int($0) } ?? 0) stages=\(stages.count) bytes=\(bytes.count)")
+        print(
+            "[runtime.run] seed=\(seed) dims=\(imageEvent?.width ?? 0)x\(imageEvent?.height ?? 0) "
+                +
+                "fineProgress=\(fineProgress)/\(lastMax.map { Int($0) } ?? 0) stages=\(stages.count) bytes=\(bytes.count)"
+        )
     }
 
     @Test(

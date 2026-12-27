@@ -27,9 +27,9 @@ enum AppxManifestGenerator {
         /// surface a friendly error before reaching the bundler.
         static func parse(_ raw: String) throws -> Architecture {
             switch raw.lowercased() {
-            case "x64", "x86_64": return .x64
-            case "x86": return .x86
-            case "arm64", "aarch64": return .arm64
+            case "x64", "x86_64": .x64
+            case "x86": .x86
+            case "arm64", "aarch64": .arm64
             default:
                 throw ValidationError(
                     "swift-pwa: --arch must be one of x64, x86, arm64 (got '\(raw)')"

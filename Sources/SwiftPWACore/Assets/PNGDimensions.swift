@@ -16,8 +16,8 @@ public enum PNGDimensions {
     /// otherwise get two plausible-looking numbers out of arbitrary bytes.
     public static func read(_ data: Data) -> (width: Int, height: Int)? {
         guard data.count >= 24, Array(data.prefix(8)) == signature else { return nil }
-        /// Length (4) + "IHDR" (4) follow the signature, so width is at 16 and
-        /// height at 20, both 32-bit big-endian.
+        // Length (4) + "IHDR" (4) follow the signature, so width is at 16 and
+        // height at 20, both 32-bit big-endian.
         func be32(at offset: Int) -> Int {
             let start = data.index(data.startIndex, offsetBy: offset)
             return data[start ..< data.index(start, offsetBy: 4)].reduce(0) { ($0 << 8) | Int($1) }

@@ -132,20 +132,20 @@ struct SelfUpdate: AsyncParsableCommand {
     static func hostAsset() -> String? {
         #if os(macOS)
             #if arch(arm64)
-                return "swift-pwa-macos-arm64"
+                "swift-pwa-macos-arm64"
             #else
-                return "swift-pwa-macos-x86_64"
+                "swift-pwa-macos-x86_64"
             #endif
         #elseif os(Linux)
             #if arch(x86_64)
-                return "swift-pwa-linux-x86_64"
+                "swift-pwa-linux-x86_64"
             #else
-                return nil
+                nil
             #endif
         #elseif os(Windows)
-            return "swift-pwa-windows-x86_64.zip"
+            "swift-pwa-windows-x86_64.zip"
         #else
-            return nil
+            nil
         #endif
     }
 

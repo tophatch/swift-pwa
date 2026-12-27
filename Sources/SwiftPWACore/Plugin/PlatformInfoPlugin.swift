@@ -169,16 +169,16 @@ func currentDeviceName() async -> String {
 
 private func currentOSIdentifier() -> String {
     #if os(macOS)
-        return "macos"
+        "macos"
     #elseif os(iOS)
-        return "ios"
+        "ios"
     #elseif os(Linux)
-        return "linux"
+        "linux"
     #elseif os(Windows)
-        return "windows"
+        "windows"
     #elseif os(Android)
-        return "android"
+        "android"
     #else
-        return "unknown"
+        "unknown"
     #endif
 }

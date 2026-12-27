@@ -66,6 +66,7 @@
         }
     }
 
+    @MainActor
     extension WKWebViewAdapter {
         /// Sends the geometry to the current document and to every later one.
         /// The later ones get it from a document-start script beside
@@ -74,7 +75,6 @@
         ///
         /// `WKUserContentController` can't remove one script, so a change
         /// replaces the set: `bridge.js`, then the geometry.
-        @MainActor
         func setGeometry(_ geometry: PageGeometry?) {
             let geometry = geometry?.bars == nil && geometry?.corners == nil ? nil : geometry
             guard geometry != self.geometry else { return }

@@ -54,6 +54,67 @@ struct DriveLaunchTests {
         #expect(HandshakeReader.parse("swift-pwa driver listening port=51234") == nil)
     }
 
+    /// `--timeout` was capped at 60s here, so raising it did nothing (it still
+    /// has to end, and an app that died shouldn't cost the whole wait).
+    @Test("the port wait ends at the announcement, the limit, or the app's exit")
+    func handshakeWaitEndings() {
+        let announced = HandshakeReader()
+        announced.consume(Data("swift-pwa driver listening port=51234 token=deadbeef\n".utf8))
+        #expect(announced.wait(seconds: 30, while: { true })?.port == 51234)
+        // Announced and then exited: the announcement still counts.
+        let brief = HandshakeReader()
+        brief.consume(Data("swift-pwa driver listening port=51235 token=deadbeef\n".utf8))
+        #expect(brief.wait(seconds: 30, while: { false })?.port == 51235)
+
+        let clock = ContinuousClock()
+        var result: HandshakeReader.Announcement?
+        let limited = clock.measure { result = HandshakeReader().wait(seconds: 0.6, while: { true }) }
+        #expect(result == nil)
+        #expect(limited >= .seconds(0.6))
+        let exited = clock.measure { result = HandshakeReader().wait(seconds: 600, while: { false }) }
+        #expect(result == nil)
+        #expect(exited < .seconds(60))
+    }
+
+    @Test("silence is told apart from an app that ran without a driver")
+    func handshakeReportsOutput() {
+        let reader = HandshakeReader()
+        #expect(!reader.receivesOutput(within: 0))
+        reader.consume(Data("com.example.app: 4242".utf8)) // no newline: how simctl's line can arrive
+        #expect(reader.receivesOutput(within: 0))
+
+        let silent = SimulatorControl.launchFailure(appStarted: false, exited: false, udid: "U", timeout: 300)
+        #expect(silent.contains("didn't start the app"))
+        #expect(silent.contains("300s"))
+        #expect(!silent.contains("--configuration release"))
+        let driverless = SimulatorControl.launchFailure(appStarted: true, exited: false, udid: "U", timeout: 300)
+        #expect(driverless.contains("--configuration release"))
+        let died = SimulatorControl.launchFailure(appStarted: true, exited: true, udid: "U", timeout: 300)
+        #expect(died.contains("the app exited"))
+        #expect(!died.contains("--configuration release"))
+    }
+
+    /// Dictionary order differs between processes, so this can pass by luck
+    /// with a couple of runtimes; eight leave it about one chance in 40,000.
+    @Test("simulators are listed newest iOS first, whatever order the JSON decodes to")
+    func simulatorOrder() throws {
+        let versions = ["18-5", "18-6", "26-0", "26-1", "26-2", "26-10", "27-0", "9-3"]
+        var runtimes: [String: Any] = ["com.apple.CoreSimulator.SimRuntime.watchOS-99-0": [
+            ["udid": "W", "name": "Watch", "state": "Shutdown"]
+        ]]
+        for version in versions {
+            runtimes["com.apple.CoreSimulator.SimRuntime.iOS-\(version)"] = [
+                ["udid": "\(version)-a", "name": "iPhone Pro", "state": "Shutdown"],
+                ["udid": "\(version)-b", "name": "iPhone Air", "state": "Booted"]
+            ]
+        }
+        let json = try String(decoding: JSONSerialization.data(withJSONObject: ["devices": runtimes]), as: UTF8.self)
+        let expected = ["27-0", "26-10", "26-2", "26-1", "26-0", "18-6", "18-5", "9-3"]
+        #expect(SimulatorControl.devices(fromSimctlJSON: json).map(\.udid) == expected
+            .flatMap { ["\($0)-a", "\($0)-b"] })
+        #expect(SimulatorControl.devices(fromSimctlJSON: "not json").isEmpty)
+    }
+
     /// A verb's result is the only thing allowed on stdout, so the build's own
     /// chatter goes to stderr — the same reason the app's output does. (Asserted
     /// by identity, not by file descriptor: `FileHandle.fileDescriptor` is

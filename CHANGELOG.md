@@ -194,6 +194,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`drive --simulator` no longer gives up on a simulator that is only slow.**
+  The first install and launch after a boot take far longer than later ones: on
+  GitHub's macOS runners, up to two minutes and over a minute, against seconds
+  for the next run in the same job. The limits were 120 s and 60 s, so our weekly
+  `simulator-drive` job failed about one week in three. The install, which
+  `deploy --simulator` shares, now gets 300 s. The launch wait follows
+  `--timeout`, which was silently capped at 60 s on every platform, so
+  `--timeout 300` still gave up after a minute. The wait also ends as soon as the
+  app exits. The error now says when the simulator never started the app, rather
+  than suggesting a release build.
+
+- **`drive` and `deploy --simulator` pick the same simulator each time.** With
+  none booted they took "the first available" from a list whose order changed on
+  every run, so the iOS version under test did too. They now take the first
+  device of the newest installed iOS version.
+
 - **Android: `env(safe-area-inset-top)` no longer keeps the cutout after
   fullscreen ends** (#361). An app that reads a book fullscreen and shows its
   library inside the system bars found the library's top bar 40px low once a

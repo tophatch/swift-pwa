@@ -373,3 +373,30 @@ struct NativeLibrarySearchTests {
         }
     }
 }
+
+/// linuxdeploy looks a binary's libraries up by itself before it reads the
+/// `--library` it was given, so each one's directory has to be on its search
+/// path as well. ONNX Runtime's wasn't, and no app with an on-device ONNX
+/// feature could be bundled.
+@Suite("AppImage — where linuxdeploy looks for libraries")
+struct AppImageDeployEnvironmentTests {
+    @Test("puts every library's directory on the search path, ahead of what was there")
+    func searchPath() {
+        let environment = AppImageBundler.deployEnvironment(
+            libraryDirs: ["/cache/onnxruntime", "/app/Vendor/lib"], existing: "/usr/local/lib"
+        )
+        #expect(environment["LD_LIBRARY_PATH"] == "/cache/onnxruntime:/app/Vendor/lib:/usr/local/lib")
+        #expect(environment["APPIMAGE_EXTRACT_AND_RUN"] == "1")
+        #expect(
+            AppImageBundler.deployEnvironment(libraryDirs: ["/cache/onnxruntime"], existing: nil)["LD_LIBRARY_PATH"]
+                == "/cache/onnxruntime"
+        )
+    }
+
+    @Test("leaves the caller's search path alone when there is nothing to add")
+    func noLibraries() {
+        let environment = AppImageBundler.deployEnvironment(libraryDirs: [], existing: "/usr/local/lib")
+        #expect(environment["LD_LIBRARY_PATH"] == nil)
+        #expect(environment["APPIMAGE_EXTRACT_AND_RUN"] == "1")
+    }
+}

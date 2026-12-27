@@ -133,6 +133,9 @@ struct AppImageBundler {
             "--desktop-file", desktopPath,
             "--icon-file", iconPath
         ]
+        // Where the libraries handed over below live, for linuxdeploy's own
+        // lookup: see `deployEnvironment`.
+        var libraryDirs: [String] = []
         // ai.local_onnx_runtime links ONNX Runtime as a *shared* lib
         // (libonnxruntime.so), which isn't a NEEDED entry linuxdeploy can find
         // on a system path — so hand it to linuxdeploy explicitly with
@@ -150,6 +153,7 @@ struct AppImageBundler {
             for lib in ["libonnxruntime.so.1"] + OnnxRuntimeLinuxGpuArtifact.providerNames {
                 args += ["--library", libDir.appendingPathComponent(lib).path]
             }
+            libraryDirs.append(libDir.path)
             print("swift-pwa: bundling ONNX Runtime CUDA libs into the AppImage (ai.onnx_gpu)")
         } else if OnnxRuntimeTier.isEnabled(manifest: manifest, projectRoot: projectRoot) {
             let libDir = try await OnnxRuntimeLinuxArtifact.ensureLibDir(projectRoot: projectRoot)
@@ -157,6 +161,7 @@ struct AppImageBundler {
             // name the binary's NEEDED entry references, so linuxdeploy must
             // land it under exactly that filename in the AppDir's usr/lib.
             args += ["--library", libDir.appendingPathComponent("libonnxruntime.so.1").path]
+            libraryDirs.append(libDir.path)
             print("swift-pwa: bundling libonnxruntime.so.1 into the AppImage (on-device ONNX Runtime tier)")
         }
         // The app's own vendored libraries go in the same way, and for the same
@@ -165,6 +170,7 @@ struct AppImageBundler {
         let declaredLibDirs = try NativeLibrarySearch.declaredDirs(
             manifest: manifest, target: .linux, projectRoot: projectRoot
         )
+        libraryDirs += declaredLibDirs.map(\.path)
         for dir in declaredLibDirs {
             let libs = NativeLibrarySearch.stageableLibraries(in: dir, target: .linux)
             for lib in libs { args += ["--library", lib.path] }
@@ -175,33 +181,11 @@ struct AppImageBundler {
             )
         }
         args += ["--output", "appimage"]
-        // `linuxdeploy` and its plugins are themselves AppImages, and by default
-        // each one self-mounts over FUSE. That path **never returns here**: the
-        // AppImage finishes its work — the `.AppImage` is complete and correct on
-        // disk — and then `build --target linux` sits there forever, our direct
-        // child an unreaped zombie while the runtime's mount daemon lingers.
-        // Measured on a clean box with the shipped v0.9.11 binary: still waiting
-        // at 84 minutes. Extract-and-run skips FUSE entirely, and the same build
-        // completes in **26 seconds** — so this isn't a workaround with a cost,
-        // it's faster as well. It's also the mode AppImage documents for
-        // automation, where FUSE often isn't available at all.
-        // linuxdeploy walks the binary's `DT_NEEDED` list before it looks at
-        // `--library`, and resolves each entry against the system search path —
-        // so a vendored library that lives nowhere on it stops the deploy with
-        // `Could not find dependency: libfoo.so`, even though we were about to
-        // hand it that exact file. Measured on a real AppImage build. Putting
-        // the directories on LD_LIBRARY_PATH is how linuxdeploy documents
-        // pointing its resolver at a library tree of your own.
-        var deployEnv = ["APPIMAGE_EXTRACT_AND_RUN": "1"]
-        if !declaredLibDirs.isEmpty {
-            let existing = ProcessInfo.processInfo.environment["LD_LIBRARY_PATH"]
-            let paths = declaredLibDirs.map(\.path)
-            deployEnv["LD_LIBRARY_PATH"] = (existing.map { paths + [$0] } ?? paths)
-                .joined(separator: ":")
-        }
         try await Shell.run(
             "/usr/bin/env", args, cwd: outputDir,
-            envOverrides: deployEnv
+            envOverrides: Self.deployEnvironment(
+                libraryDirs: libraryDirs, existing: ProcessInfo.processInfo.environment["LD_LIBRARY_PATH"]
+            )
         )
 
         // linuxdeploy emits <Name>-<arch>.AppImage in cwd.
@@ -209,6 +193,34 @@ struct AppImageBundler {
         let appImage = candidates.first(where: { $0.hasSuffix(".AppImage") })
             .map { outputDir.appendingPathComponent($0) }
         return appImage ?? outputDir
+    }
+
+    /// The environment linuxdeploy runs in.
+    ///
+    /// `linuxdeploy` and its plugins are themselves AppImages, and by default
+    /// each one self-mounts over FUSE. That path **never returns here**: the
+    /// AppImage finishes its work — the `.AppImage` is complete and correct on
+    /// disk — and then `build --target linux` sits there forever, our direct
+    /// child an unreaped zombie while the runtime's mount daemon lingers.
+    /// Measured on a clean box with the shipped v0.9.11 binary: still waiting
+    /// at 84 minutes. Extract-and-run skips FUSE entirely, and the same build
+    /// completes in **26 seconds** — so this isn't a workaround with a cost,
+    /// it's faster as well. It's also the mode AppImage documents for
+    /// automation, where FUSE often isn't available at all.
+    ///
+    /// linuxdeploy walks the binary's `DT_NEEDED` list before it looks at
+    /// `--library`, and resolves each entry against the system search path — so
+    /// a library that lives nowhere on it stops the deploy with `Could not find
+    /// dependency: libfoo.so`, even though we were about to hand it that exact
+    /// file. Measured on a real AppImage build. Putting `libraryDirs`, the
+    /// directory of every `--library`, on LD_LIBRARY_PATH is how linuxdeploy
+    /// documents pointing its resolver at a library tree of your own.
+    static func deployEnvironment(libraryDirs: [String], existing: String?) -> [String: String] {
+        var environment = ["APPIMAGE_EXTRACT_AND_RUN": "1"]
+        if !libraryDirs.isEmpty {
+            environment["LD_LIBRARY_PATH"] = (libraryDirs + [existing].compactMap(\.self)).joined(separator: ":")
+        }
+        return environment
     }
 
     /// 256×256 transparent PNG written byte-for-byte. Avoids a runtime

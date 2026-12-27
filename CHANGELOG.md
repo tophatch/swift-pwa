@@ -265,6 +265,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same checks fail on the previous tree. Loopback sockets also stopped
   raising `SIGPIPE`, which on Linux and macOS ended the app when a client
   hung up mid-reply, as a media player does on every seek.
+- **Linux: an app with an on-device ONNX feature can be bundled again.**
+  `build --target linux` stopped with `Could not find dependency:
+  libonnxruntime.so.1` for any app with `ai.local_onnx_runtime`: segmentation,
+  image generation or speech. The library was handed to `linuxdeploy`, which
+  first looks up what the binary needs by itself, and didn't know where that one
+  was. An app's own `linux.native_library_dirs` had been covered already.
 
 ## [0.12.0] - 2026-10-30
 

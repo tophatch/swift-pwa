@@ -106,7 +106,7 @@ socket is compiled into debug builds only), installs, launches with the
 driver enabled, reads the port and per-launch token off the app's
 console, runs the verb, and terminates the app. Add
 `--device "iPad Pro 13-inch (M4)"` to pick a simulator; without it,
-a booted one wins, else the first available.
+a booted one wins, else the first one of the newest installed iOS version.
 
 What doesn't work: **synthetic input** (`click` / `type` / `scroll`).
 iOS has no public API for injecting events into a `WKWebView`, and

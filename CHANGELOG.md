@@ -201,7 +201,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from Swift that had picked up the old one and not used it yet made Android
   abort the process. It was rare, because the gap is microseconds long: seen
   once in an ordinary launch, on a Galaxy Tab S10+. An app that calls the bridge
-  constantly crashed in 6 to 8 of 25 resumes. Every call now holds a reference
+  constantly crashed in 5 to 10 of 25 resumes. Every call now holds a reference
   of its own. `Scripts/verify-android-bridge-race.sh -s <serial>` checks it.
 
 - **`drive --simulator` no longer gives up on a simulator that is only slow.**

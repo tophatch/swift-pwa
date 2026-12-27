@@ -62,20 +62,39 @@ source.write_text("import Foundation\n" + text + '''
 struct RaceArgs: Encodable, Sendable {}
 struct RaceReply: Decodable, Sendable {}
 
-/// Calls the bridge without pause. No plugin answers to the name, so each call
-/// is a round trip and an error, which is all this needs. The replies come from
-/// the UI thread, so a loop that waited for them would never be mid-call while
-/// that thread is in `onResume`.
+/// Counts the calls Kotlin answered, and says so in the log: at the first, so a
+/// launch can be seen to have got that far, and then at every 500th.
+final class RaceReplies: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() {
+        lock.lock()
+        count += 1
+        let now = count
+        lock.unlock()
+        if now == 1 { swiftPWALog("BRIDGERACE first") }
+        if now % 500 == 0 { swiftPWALog("BRIDGERACE 500") }
+    }
+}
+
+/// Calls the bridge without pause. No plugin answers to the name, so Kotlin
+/// replies with an error that names it, which a call that never got there
+/// doesn't. The replies come from the UI thread, so a loop that waited for them
+/// would never be mid-call while that thread is in `onResume`.
 func startCalling() {
     #if os(Android)
+        let replies = RaceReplies()
         for _ in 0 ..< 4 {
             Thread {
-                var calls = 0
                 while true {
-                    Task.detached { _ = try? await AndroidRPC.call("race.none", RaceArgs(), as: RaceReply.self) }
+                    Task.detached {
+                        do {
+                            _ = try await AndroidRPC.call("race.none", RaceArgs(), as: RaceReply.self)
+                        } catch {
+                            if "\\\\(error)".contains("race.none") { replies.add() }
+                        }
+                    }
                     Thread.sleep(forTimeInterval: 0.0003)
-                    calls += 1
-                    if calls % 500 == 0 { swiftPWALog("BRIDGERACE") }
                 }
             }.start()
         }
@@ -94,14 +113,25 @@ clear_logs
 # On the device, so a round costs one resume and not four trips over adb.
 adb shell "for i in \$(seq $ROUNDS); do am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 0.6; input keyevent KEYCODE_HOME; sleep 0.3; done"
 warm=$(crashes)
-calls=$(adb logcat -d -b main 2>/dev/null | grep -c BRIDGERACE || true)
+calls=$(adb logcat -d -b main 2>/dev/null | grep -c "BRIDGERACE 500" || true)
 clear_logs
-adb shell "for i in \$(seq $ROUNDS); do am force-stop $PKG; am start -W -n $PKG/.MainActivity >/dev/null 2>&1; sleep 0.4; done"
+# Each launch is left running until Kotlin has answered it once, so a launch that
+# failed or was stopped too soon can't pass for one that survived.
+answered=$(adb shell "n=0; for i in \$(seq $ROUNDS); do
+    am force-stop $PKG; am start -W -n $PKG/.MainActivity >/dev/null 2>&1
+    pid=\$(pidof $PKG); t=0
+    while [ -n \"\$pid\" ] && [ \$t -lt 40 ]; do
+        if logcat -d -b main --pid=\$pid -s swift-pwa:I | grep -q 'BRIDGERACE first'; then n=\$((n+1)); break; fi
+        sleep 0.1; t=\$((t+1))
+    done
+    sleep 0.3
+done; echo \$n" | tr -d '\r')
 cold=$(crashes)
 
 status=0
 check() { if [ "$2" -eq 1 ]; then echo "PASS  $1 - $3"; else echo "FAIL  $1 - $3"; status=1; fi; }
-check "the app was calling the bridge (control)" "$([ "$calls" -gt 0 ] && echo 1 || echo 0)" "at least $((calls * 500)) calls"
+check "Kotlin was answering calls (control)" "$([ "$calls" -gt 0 ] && echo 1 || echo 0)" "at least $((calls * 500)) calls"
 check "back to the front" "$([ "$warm" -eq 0 ] && echo 1 || echo 0)" "$warm crashes in $ROUNDS resumes"
+check "every cold launch was calling the bridge (control)" "$([ "$answered" -eq "$ROUNDS" ] && echo 1 || echo 0)" "$answered of $ROUNDS"
 check "cold launch" "$([ "$cold" -eq 0 ] && echo 1 || echo 0)" "$cold crashes in $ROUNDS launches"
 exit $status

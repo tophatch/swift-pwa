@@ -1061,7 +1061,7 @@ processes at zero CPU while the build spins.
 `Scripts/windows-build-watchdog.ps1` runs a build command and watches for
 exactly that: a `clang` under it that has used no CPU for three minutes. It
 prints the stuck processes' command lines, kills the stalled build, and runs
-the command again once. Every Windows build in this repo's CI goes through it.
+the command again, up to three times. Every Windows build in this repo's CI goes through it.
 A clean `swift build --product swift-pwa` of 755 steps ran under it at a
 one-minute threshold without being touched. To use it in your own workflow:
 
@@ -1070,7 +1070,7 @@ one-minute threshold without being touched. To use it in your own workflow:
 ```
 
 Options go before the `--`: `-StallMinutes` (default 3) and `-Retries`
-(default 1). A command that fails on its own keeps its exit code.
+(default 3). A command that fails on its own keeps its exit code.
 
 **A window moved to a negative coordinate used to kill the app.** `WM_MOVE`
 packs its coordinates as *signed* 16-bit words, and the handler read them

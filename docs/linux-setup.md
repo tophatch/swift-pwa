@@ -428,6 +428,12 @@ alone is not enough). Install the [LunarG SDK](https://vulkan.lunarg.com/sdk/hom
 `source <sdk>/setup-env.sh`, run the script, then point the build at the
 result with `SWIFT_PWA_LLAMA_LINUX_LIB_DIR=…/Vendor/llama-linux`.
 
+**Tests that link `SwiftPWALlama` need a lib built that way.** Swift 6.4 makes
+each test target a shared library, and the published `libllama.a` isn't
+position-independent, so the link stops with `requires dynamic R_X86_64_PC32
+reloc`. The script's output is. An app is an executable and links the published
+one as before.
+
 ## 8. Optional — On-device segmentation (`ai.vision.*`, ONNX Runtime)
 
 Promptable image segmentation (`MobileSAMBackend`, SAM-family) runs on Linux

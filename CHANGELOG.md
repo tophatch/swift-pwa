@@ -168,7 +168,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   take 6.4.4 from swift.org, through one local action. An existing project's
   workflow moves with `swift-pwa generate-ci --force`. 6.4 builds one test runner
   per target where there was one bundle, so `Scripts/ci-test-linux.sh` runs each
-  of them, and a filter that matches no test is now an error. The 6.2 floor was
+  of them, and a filter that matches no test is now an error. Each is a shared
+  library, so `Scripts/build-llama-linux.sh` builds position-independent code;
+  apps link the published `libllama.a` unchanged. The 6.2 floor was
   there because GTK4 rendered nothing under 6.0, so a fresh app was bundled and
   looked at under 6.4.4, on GTK4 and GTK3.
 - **swift-crypto 5 is allowed.** An app that needed it couldn't use swift-pwa.

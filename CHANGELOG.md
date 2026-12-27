@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   touched the page. Detail is in
   [docs/javascript-api.md](docs/javascript-api.md#navigatorvibrate--a-tick-under-the-finger).
 
+- **iOS: `window.setFullscreen` hides the status bar and the home indicator**
+  (#370), as it hides the system bars on Android. It did nothing but emit the
+  event, and `window.isFullscreen` always answered `false`, so a reading app
+  could show a page unobstructed on one platform only. The safe-area insets and
+  `--swiftpwa-bar-*` regions are read again after the change. What each iPhone's
+  screen gives back is not measured yet; `Scripts/verify-ios-bar-regions.sh
+  --fullscreen` reads it. See
+  [docs/ios-setup.md](docs/ios-setup.md#fullscreen).
+
 ### Fixed
 
 - **Android: `navigator.vibrate()` moves the device.** Chromium checks for the
@@ -31,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `buttons` list, and a `move` without `buttons: ["left"]` is a hover, so a client
   written from the docs sent drags the page never saw. The table left it out, and
   `input.key`'s `activate` too.
+- **The JavaScript docs read `window.isFullscreen` correctly.** It answers
+  `{ value }`, not `{ isFullscreen }`.
 
 ## [0.13.0] - 2026-12-27
 

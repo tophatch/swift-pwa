@@ -33,6 +33,24 @@ window.barProbe = () => {
         split: [rect("splitFirst"), rect("splitSecond")],
     };
 };
+// The same readings around `window.setFullscreen`, each taken once the change
+// has had time to reach the page.
+window.fullscreenProbe = async () => {
+    const read = async () => {
+        const { value } = await __SWIFT_PWA__.invoke("window.isFullscreen");
+        const { props, safe, viewport } = window.barProbe();
+        return { isFullscreen: value, safe, viewport, props };
+    };
+    const set = async (on, ms) => {
+        await __SWIFT_PWA__.invoke("window.setFullscreen", { on });
+        await new Promise((resolve) => setTimeout(resolve, ms));
+    };
+    const before = await read();
+    await set(true, 5000);
+    const during = await read();
+    await set(false, 2000);
+    return JSON.stringify({ before, during, after: await read() });
+};
 const render = () => {
     document.getElementById("out").textContent = JSON.stringify(window.barProbe(), null, 1);
 };

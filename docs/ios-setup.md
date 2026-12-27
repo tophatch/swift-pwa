@@ -654,6 +654,31 @@ Until someone runs that end to end, it stays documented rather than
 implemented: an untested signing path is the shape of bug this project has paid
 for before.
 
+## Fullscreen
+
+`window.setFullscreen(true)` hides the status bar, and the home indicator, which
+fades out and comes back when the user touches the screen. `false` puts both
+back, and `window.isFullscreen` reports the state. An iPhone in landscape has no
+status bar either way: UIKit hides it there.
+
+`env(safe-area-inset-*)` and the `--swiftpwa-bar-*` properties follow the change,
+as they do a rotation, so lay the page out with those rather than assuming that
+hiding the bar frees its space. A Dynamic Island or a camera still takes its
+part of the screen.
+
+How much each screen gives back hasn't been measured. To read it on a device,
+over USB:
+
+```bash
+Scripts/verify-ios-bar-regions.sh --team <id> --fullscreen
+```
+
+It prints the insets and bar regions before, during and after fullscreen, and
+checks that they come back.
+
+`window.fullscreen` in `pwa.json` has no effect on iOS or Android. Call
+`window.setFullscreen` from the page instead.
+
 ## Bar regions
 
 On iOS 27.2 and later the `--swiftpwa-bar-*` properties

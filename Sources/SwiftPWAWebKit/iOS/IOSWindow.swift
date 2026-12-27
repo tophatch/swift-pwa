@@ -16,7 +16,7 @@
         public let webView: any PWAWebView
 
         var uiWindow: UIWindow? // attached lazily by SceneDelegate
-        let viewController: UIViewController
+        let viewController: WebViewController
         let adapter: WKWebViewAdapter
         private let bridge: BridgeRuntime
         private weak var app: IOSAppContext?
@@ -143,11 +143,10 @@
         public func minimize() { /* no-op on iOS */ }
         public func maximize() { /* no-op on iOS */ }
         public func setFullscreen(_ on: Bool) {
-            // iOS apps are inherently full-screen; emit the events
-            // anyway so JS observers see consistent behavior.
+            viewController.isFullscreen = on
             emit(on ? .didEnterFullscreen : .didExitFullscreen)
         }
-        public func isFullscreen() -> Bool { false }
+        public func isFullscreen() -> Bool { viewController.isFullscreen }
 
         /// Closes once the page has finished and the app's `beforeClose`
         /// handlers have run (#281), then destroys the scene.

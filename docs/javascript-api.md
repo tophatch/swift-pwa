@@ -238,7 +238,7 @@ await __SWIFT_PWA__.invoke('window.focus');
 await __SWIFT_PWA__.invoke('window.minimize');
 await __SWIFT_PWA__.invoke('window.maximize');
 await __SWIFT_PWA__.invoke('window.setFullscreen', { on: true });
-const { isFullscreen } = await __SWIFT_PWA__.invoke('window.isFullscreen');
+const { value: isFullscreen } = await __SWIFT_PWA__.invoke('window.isFullscreen');
 await __SWIFT_PWA__.invoke('window.close');
 
 const { value: canSnapshot } = await __SWIFT_PWA__.invoke('window.canSnapshot');
@@ -256,6 +256,12 @@ const unsub = __SWIFT_PWA__.subscribe('window.subscribe', {}, (event) => {
 backend (Wayland refuses to give apps their own position). On iOS a window
 fills its scene, whose size is the user's to set, so `setSize`, `setPosition`,
 `minimize` and `maximize` do nothing there; `window.size` reports the scene's.
+
+On a phone or tablet the window already fills the screen, so
+`window.setFullscreen` hides the system UI over it: the status bar and home
+indicator on iOS ([ios-setup.md](ios-setup.md#fullscreen)), the status and
+navigation bars on Android
+([android-setup.md](android-setup.md#fullscreen-cutouts-and-corners)).
 
 #### A picture of your own content
 

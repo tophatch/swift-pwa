@@ -35,8 +35,9 @@ struct DoctorTests {
 }
 
 /// The JDK check has to judge the JDK Gradle will run on. Android Studio's
-/// bundled runtime moved to 25, which Gradle 8.10 can't run on, and a check that
-/// only asked "is there a JDK" passed a machine whose every build failed.
+/// bundled runtime moves ahead of the Gradle version the generated project
+/// pins, and a check that only asked "is there a JDK" passed a machine whose
+/// every build failed.
 @Suite("swift-pwa doctor — Gradle's JDK")
 struct DoctorJDKTests {
     private static let jbr = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
@@ -49,15 +50,15 @@ struct DoctorJDKTests {
 
     @Test("fails when the only JDK is newer than Gradle runs on, and says to install 17")
     func onlyTooNew() {
-        let check = Doctor.jdkCheck(java: Self.discovered(Self.jbr), ambient: Self.nothing, installed: (Self.jbr, 25))
+        let check = Doctor.jdkCheck(java: Self.discovered(Self.jbr), ambient: Self.nothing, installed: (Self.jbr, 28))
         #expect(!check.ok)
         #expect(check.required)
-        #expect(check.detail.contains("JDK 25"))
+        #expect(check.detail.contains("JDK 28"))
         #expect(check.detail.contains(Self.jbr))
         #expect(check.fix?.contains("openjdk@17") == true)
     }
 
-    @Test("passes every JDK in Gradle's range, wherever it came from", arguments: [17, 21, 23])
+    @Test("passes every JDK in Gradle's range, wherever it came from", arguments: [17, 21, 25, 27])
     func inRange(major: Int) {
         #expect(Doctor.jdkCheck(java: Self.discovered("/jdk"), ambient: Self.nothing, installed: ("/jdk", major)).ok)
         #expect(Doctor.jdkCheck(java: .ambient, ambient: ("on PATH", major), installed: nil).ok)
@@ -65,7 +66,7 @@ struct DoctorJDKTests {
 
     @Test("judges the ambient JDK, not a better one installed beside it")
     func ambientShadowsInstalled() {
-        let check = Doctor.jdkCheck(java: .ambient, ambient: ("on PATH", 25), installed: (Self.brew17, 17))
+        let check = Doctor.jdkCheck(java: .ambient, ambient: ("on PATH", 28), installed: (Self.brew17, 17))
         #expect(!check.ok)
         #expect(check.detail.contains("on PATH"))
         // 17 is there already, so the fix is to point at it, not install it.
@@ -73,9 +74,9 @@ struct DoctorJDKTests {
         #expect(check.fix?.contains("brew install") == false)
     }
 
-    @Test("an ambient JDK outside the range asks for JAVA_HOME as well as an install", arguments: [11, 24, 25])
+    @Test("an ambient JDK outside the range asks for JAVA_HOME as well as an install", arguments: [11, 28, 30])
     func ambientUnsupported(major: Int) {
-        let check = Doctor.jdkCheck(java: .ambient, ambient: ("$JAVA_HOME (/jdk)", major), installed: (Self.jbr, 25))
+        let check = Doctor.jdkCheck(java: .ambient, ambient: ("$JAVA_HOME (/jdk)", major), installed: (Self.jbr, 28))
         #expect(!check.ok)
         #expect(check.detail.contains("$JAVA_HOME (/jdk)"))
         #expect(check.fix?.contains("set JAVA_HOME") == true)

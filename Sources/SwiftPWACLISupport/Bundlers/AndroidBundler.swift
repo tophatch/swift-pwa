@@ -75,7 +75,8 @@ struct AndroidBundler {
         let versionName = manifest.version
         let versionCode = manifest.android?.versionCode ?? 1
         let minSdk = manifest.android?.minSdk ?? 28
-        let targetSdk = manifest.android?.targetSdk ?? 34
+        let targetSdk = manifest.android?.targetSdk ?? AndroidTemplates.defaultTargetSdk
+        if let note = Self.targetSdkNote(targetSdk) { print(note) }
         // `ai.gemini_nano: true` → add the ML Kit GenAI Gradle dep + splice the
         // `ai.gemini.*` Kotlin dispatch the `GeminiNanoBackend` RPCs into.
         let geminiNanoEnabled = manifest.ai?.geminiNano == true
@@ -93,7 +94,7 @@ struct AndroidBundler {
             to: project.appendingPathComponent("settings.gradle.kts"),
             atomically: true, encoding: .utf8
         )
-        try AndroidTemplates.rootBuildGradleKts(enableGeminiNano: geminiNanoEnabled).write(
+        try AndroidTemplates.rootBuildGradleKts.write(
             to: project.appendingPathComponent("build.gradle.kts"),
             atomically: true, encoding: .utf8
         )
@@ -256,6 +257,9 @@ struct AndroidBundler {
         try BridgeJSData.source.write(to: bridgeJsDst, atomically: true, encoding: .utf8)
         try AndroidBackWatchers.script.write(
             to: assets.appendingPathComponent(AndroidBackWatchers.assetPath), atomically: true, encoding: .utf8
+        )
+        try AndroidViewportFit.script.write(
+            to: assets.appendingPathComponent(AndroidViewportFit.assetPath), atomically: true, encoding: .utf8
         )
 
         // Gradle wrapper (gradlew + gradlew.bat + gradle/wrapper/*).
@@ -632,6 +636,17 @@ struct AndroidBundler {
         if !failures.isEmpty {
             throw AndroidBundlerError.crossCompileFailed(failures)
         }
+    }
+
+    /// What to say about a target SDK Google Play won't take, or nil. `init`
+    /// writes the number into pwa.json, so an app keeps the one it was
+    /// scaffolded with while Play's minimum moves on. Only a note: an app can
+    /// be meant for somewhere other than Play.
+    static func targetSdkNote(_ targetSdk: Int) -> String? {
+        let minimum = AndroidTemplates.defaultTargetSdk
+        guard targetSdk < minimum else { return nil }
+        return "note: android.target_sdk is \(targetSdk). Google Play takes new apps and updates that target "
+            + "\(minimum) or higher; set \"target_sdk\": \(minimum) in pwa.json to publish there."
     }
 
     /// Resolve the executable + leading args for the inner cross-compile so it

@@ -1376,10 +1376,8 @@ jobs:
           swiftly use 6.2.0
           swift --version
       - name: Set up JDK 17
-        # AGP 8.5 requires JDK 17 (Java 21 trips a "no toolchain
-        # found" warning under AGP 8.5; AGP 8.7+ relaxes the
-        # constraint, but we pin AGP 8.5 in the scaffold so the
-        # workflow follows that pin).
+        # The lowest the generated project builds on (AGP 9.5), so the
+        # floor the docs promise is the one that gets built.
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -1409,7 +1407,7 @@ jobs:
           cd Examples/HelloPWA
           swift run --package-path ../.. swift-pwa build --target android
       - name: Run gradle assembleDebug
-        # The vendored Gradle wrapper bootstraps Gradle 8.10.2 on
+        # The vendored Gradle wrapper bootstraps Gradle 9.9.4 on
         # first run; subsequent runs are cache hits. JAVA_HOME is
         # picked up from the setup-java step.
         run: |

@@ -708,7 +708,7 @@ public struct PWAManifest: Codable, Sendable, Equatable {
     }
 
     /// Android-specific configuration. Defaults are aggressive — the
-    /// generated Gradle scaffold targets API 34 (min 26) and includes
+    /// generated Gradle scaffold targets API 36 (min 28) and includes
     /// only the ABIs the host can build natively. Anything not set
     /// falls back to a sensible value derived from the top-level
     /// fields (package id from `id`, label from `name`, etc.).
@@ -717,8 +717,8 @@ public struct PWAManifest: Codable, Sendable, Equatable {
     /// ```json
     /// "android": {
     ///   "package_id": "com.example.hello",
-    ///   "min_sdk": 26,
-    ///   "target_sdk": 34,
+    ///   "min_sdk": 28,
+    ///   "target_sdk": 36,
     ///   "abis": ["arm64-v8a", "x86_64"],
     ///   "version_code": 1
     /// }
@@ -743,8 +743,9 @@ public struct PWAManifest: Codable, Sendable, Equatable {
         /// printed warning, since SwiftPM would otherwise silently
         /// resolve to the wrong-arch resource path.
         public var minSdk: Int?
-        /// Target SDK declared in the manifest. Defaults to 34
-        /// (Android 14) — the current Play Store minimum.
+        /// Target SDK declared in the manifest. Defaults to 36
+        /// (Android 16) — the current Play Store minimum. The build says
+        /// so when this is lower.
         public var targetSdk: Int?
         /// ABIs to include in `jniLibs/`. Defaults to
         /// `["arm64-v8a", "x86_64"]`. The CLI errors out if the host

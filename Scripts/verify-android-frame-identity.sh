@@ -153,11 +153,13 @@ rm -rf "$APP_DIR/.build"
 # Resolve up front, under the toolchain the cross-compile uses, so a dependency
 # problem is reported as one instead of surfacing as "could not produce a native
 # library for the requested ABI".
+SWIFT=(swift)
+command -v swiftly >/dev/null 2>&1 && SWIFT=(swiftly run +6.2 swift)
 echo "== resolving dependencies =="
 # --skip-update: with pins copied above and the dependencies already in the
 # shared cache, there is nothing to update - and the update is what
 # intermittently fails, on a different dependency each run.
-if ! (cd "$APP_DIR" && swiftly run +6.2 swift package resolve --skip-update >/dev/null 2>"$WORK/resolve.err"); then
+if ! (cd "$APP_DIR" && "${SWIFT[@]}" package resolve --skip-update >/dev/null 2>"$WORK/resolve.err"); then
     tail -5 "$WORK/resolve.err" >&2
     if grep -q "already exists in file system" "$WORK/resolve.err"; then
         cat >&2 <<'HINT'

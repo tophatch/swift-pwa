@@ -1196,8 +1196,10 @@ concentric radius is `max(0px, var(--swiftpwa-corner-top-left-radius) - inset)`.
 The defaults are the matching `env(safe-area-inset-*)` for each offset and
 inset, and `0px` for each height and width. The engine keeps them current
 itself, so a page can use these names everywhere with no fallback of its own. A
-desktop window draws its titlebar outside the page, and Android fits the page
-inside the system bars, so on those platforms all of the defaults are `0px`.
+desktop window draws its titlebar outside the page, so there all of the defaults
+are `0px`. On Android they are too for a page between the system bars; one with
+`viewport-fit=cover` reads the bars' insets
+([android-setup.md](android-setup.md#the-system-bars-and-viewport-fit)).
 Checked on a Galaxy Z Fold8 (Android 17).
 
 **Android in fullscreen.** `window.setFullscreen(true)` lays the page over the

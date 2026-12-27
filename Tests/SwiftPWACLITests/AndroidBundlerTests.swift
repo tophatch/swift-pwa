@@ -74,7 +74,7 @@ struct AndroidBundlerUnitTests {
         // Guard specifically against the bare (prefix-less) form regressing.
         #expect(!plainManifest.contains("android:theme=\"Theme.AppCompat"))
         let plainActivity = AndroidTemplates.mainActivityKt(packageId: "com.example.hi", soBaseName: "Hi")
-        #expect(!plainActivity.contains("setBackgroundColor"))
+        #expect(!plainActivity.contains("webView.setBackgroundColor"))
 
         // Set → manifest points at the generated theme; WebView surface filled.
         let themedManifest = AndroidTemplates.androidManifestXml(
@@ -149,17 +149,58 @@ struct AndroidBundlerUnitTests {
         #expect(!bridge.contains("__SWIFT_PWA__.__deliver(`"))
     }
 
-    @Test("the WebView's insets reach Chromium untouched, and leaving fullscreen hands it none")
-    func webViewInsetsAfterFullscreen() {
+    /// What the page gets is checked on a device by
+    /// Scripts/verify-android-viewport-fit.sh; this holds the wiring it needs.
+    @Test("the page fills the window only with viewport-fit=cover or in fullscreen")
+    func windowInsets() {
         let bridge = AndroidTemplates.swiftPWABridgeKt()
+        #expect(bridge.contains("if (pageCovers || immersive) {"))
+        #expect(bridge.contains("insets.inset(padding)"))
+        #expect(bridge.contains("root.immersive = on"))
+        #expect(bridge.contains("if (isMainFrame) root.pageCovers = message.data == \"cover\""))
+        #expect(bridge.contains("activity.assets.open(\"swift_pwa/viewport-fit.js\")"))
+        #expect(AndroidViewportFit.script.contains("window.top !== window || !window.__SwiftPWA__viewport"))
+
+        let activity = AndroidTemplates.mainActivityKt(packageId: "com.example.hi", soBaseName: "Hi")
+        #expect(activity.contains("root.drawBehindSystemBars()"))
+        #expect(activity.contains("setContentView(root)"))
+        // White behind the bars with the stock theme, whose icons are white.
+        #expect(activity.contains("root.darkBarIcons()"))
+        let coloured = AndroidTemplates.mainActivityKt(
+            packageId: "com.example.hi", soBaseName: "Hi",
+            background: AndroidTemplates.WindowBackground(.single("#101010"))
+        )
+        #expect(!coloured.contains("root.darkBarIcons()"))
+
         // On Android 9–11 Chromium feeds env(safe-area-inset-*) from its own
         // OnApplyWindowInsetsListener; setting one on the WebView replaces it.
         #expect(!bridge.contains("setOnApplyWindowInsetsListener(webView"))
         #expect(bridge.contains("override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets"))
-        // Inside the system bars the WebView is dispatched no insets, so
-        // without this it keeps the cutout from fullscreen.
-        #expect(bridge
-            .contains("WindowInsetsCompat.CONSUMED.toWindowInsets()?.let { webView.dispatchApplyWindowInsets(it) }"))
+    }
+
+    /// AGP 9 compiles Kotlin itself and fails a build that applies a Kotlin
+    /// plugin or sets `kotlinOptions`.
+    @Test("the Gradle project targets what Play takes and leaves Kotlin to AGP")
+    func gradleStack() {
+        let root = AndroidTemplates.rootBuildGradleKts
+        #expect(root.contains("id(\"com.android.application\") version"))
+        #expect(!root.contains("org.jetbrains.kotlin"))
+        func app(target: Int) -> String {
+            AndroidTemplates.appBuildGradleKts(
+                packageId: "com.example.hi", versionCode: 1, versionName: "1.0.0", minSdk: 28,
+                targetSdk: target, abis: ["arm64-v8a"], soBaseName: "Hi", signing: nil
+            )
+        }
+        #expect(!app(target: 36).contains("kotlin"))
+        // Compiling against a newer SDK than the target is what OkHttp needs;
+        // a target newer still has to raise it.
+        #expect(app(target: 36).contains("compileSdk = \(AndroidTemplates.compileSdk)\n"))
+        #expect(app(target: 36).contains("targetSdk = 36\n"))
+        #expect(app(target: 99).contains("compileSdk = 99\n"))
+
+        #expect(AndroidBundler.targetSdkNote(34)?.contains("\"target_sdk\": 36") == true)
+        #expect(AndroidBundler.targetSdkNote(36) == nil)
+        #expect(AndroidBundler.targetSdkNote(37) == nil)
     }
 
     @Test("cleartext_domains: scoped network_security_config + manifest reference only when set")

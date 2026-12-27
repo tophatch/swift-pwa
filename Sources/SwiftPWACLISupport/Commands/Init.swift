@@ -249,7 +249,7 @@ struct Init: AsyncParsableCommand {
             android: .init(
                 packageId: id,
                 minSdk: 28,
-                targetSdk: 34,
+                targetSdk: AndroidTemplates.defaultTargetSdk,
                 abis: ["arm64-v8a", "x86_64"],
                 versionCode: 1
             )

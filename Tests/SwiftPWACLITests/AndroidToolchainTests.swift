@@ -139,7 +139,7 @@ struct AndroidToolchainTests {
         #expect(AndroidToolchain.jdk(env: [:], probes: p)?.path == jdk17)
     }
 
-    @Test("never picks a JDK below 17 — AGP 8.5 can't run on it")
+    @Test("never picks a JDK below 17 — AGP 9.5 can't run on it")
     func jdkRejectsOld() {
         let jdk8 = "/usr/lib/jvm/java-8-openjdk-amd64"
         let p = Self.probes(
@@ -191,11 +191,11 @@ struct AndroidToolchainTests {
         #expect(rank(17) == 0)
         #expect(rank(11) == nil)
         #expect(try #require(rank(21)) < #require(rank(18)))
-        // 23 is the newest Gradle 8.10 runs on; 24 is out of range.
-        #expect(try #require(rank(23)) < #require(rank(18)))
-        #expect(try #require(rank(18)) < #require(rank(24)))
-        #expect(try #require(rank(24)) < #require(rank(25)))
-        #expect(try #require(rank(nil)) > #require(rank(25)))
+        // 27 is the newest Gradle 9.9 runs on; 28 is out of range.
+        #expect(try #require(rank(27)) < #require(rank(18)))
+        #expect(try #require(rank(18)) < #require(rank(28)))
+        #expect(try #require(rank(28)) < #require(rank(29)))
+        #expect(try #require(rank(nil)) > #require(rank(29)))
     }
 
     // MARK: - Gradle environment

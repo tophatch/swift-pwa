@@ -72,10 +72,11 @@ The cross-compile path verified against this repo's `Examples/HelloPWA`:
 | Swift Android SDK                    | e.g. swift-6.4.0-RELEASE_android | `swift sdk install <bundle-url> --checksum <sha>` — take both from the "Swift SDK for Android" download link on <https://www.swift.org/install/macos/> (the path is not guessable from `releases.json`) |
 | Android NDK                          | **r27d**                   | <https://dl.google.com/android/repository/android-ndk-r27d-darwin.zip> (or the linux/windows variant)  |
 | Setup script                         | (run once, older SDKs)     | `ANDROID_NDK_HOME=~/android-ndk-r27d ~/Library/org.swift.swiftpm/swift-sdks/<bundle>.artifactbundle/swift-android/scripts/setup-android-sdk.sh` |
-| JDK 17 *(for `assembleDebug`)*       | any 17.x (17–23 work)      | `brew install openjdk@17` — no `JAVA_HOME` export needed, see [§Toolchain discovery](#toolchain-discovery) |
+| JDK *(for `assembleDebug`)*          | 17 to 27                   | Android Studio's own will do; else `brew install openjdk@17`. No `JAVA_HOME` export needed, see [§Toolchain discovery](#toolchain-discovery) |
 | Android SDK *(for `assembleDebug`)*  | latest                     | Android Studio, or the command-line tools. Found automatically in the standard location; else set `ANDROID_HOME` |
 | Android SDK Platform-Tools (`adb`)   | latest                     | Bundled with Android Studio, or `sdkmanager "platform-tools"`                                          |
-| Gradle wrapper                       | **8.10.2 (vendored)**      | Shipped inside the generated scaffold (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`); no separate install needed. AGP 8.5 + Kotlin 2.0 dependencies are resolved on first wrapper run. |
+| Gradle wrapper                       | **9.9.4 (vendored)**       | Shipped inside the generated scaffold (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`); no separate install needed. AGP 9.5 (which brings Kotlin 2.2) and the libraries are resolved on first wrapper run, along with SDK platform 37 if it isn't installed. |
+| Android Studio *(to open the project)* | one that supports AGP 9.5 | An older one can't import the project. `./gradlew` and `swift-pwa deploy` don't need it at all. |
 
 > **Install the exact patch version, not the `major.minor`.** Swift's
 > `.swiftmodule` format isn't ABI-stable across patch versions, so a compiler
@@ -136,15 +137,16 @@ Notes on the JDK, which bites most often:
   so `doctor` tells you the truth, and Homebrew's `openjdk@17` — keg-only, so
   never linked where `/usr/libexec/java_home` can see it — is found and handed to
   Gradle via `JAVA_HOME`.
-- **Multiple JDKs**: the generated project pins AGP 8.5 / Gradle 8.10 and
+- **Multiple JDKs**: the generated project pins AGP 9.5 / Gradle 9.9 and
   compiles to Java 17, so 17 is preferred, then the newest JDK in Gradle's
-  supported 17–23 range. A JDK below 17 is never selected.
-- **Android Studio's bundled JBR may be too new.** Current releases ship JDK
-  25, which Gradle 8.10 can't run on; it stops with the version as its whole
-  message (`What went wrong: 25.0.4.1`). `doctor` flags a JDK outside 17–23,
-  including one on `PATH` or in `JAVA_HOME` that would be used ahead of a
-  suitable one installed elsewhere. Installing `openjdk@17` fixes the first
-  case; for the second, set `JAVA_HOME` to it as well.
+  supported 17–27 range. A JDK below 17 is never selected.
+- **A JDK can be too new.** Gradle stops on one it doesn't know, with the
+  version as its whole message (`What went wrong: 25.0.4.1`). Android Studio's
+  bundled JDK moves ahead with each release, so it can get there first.
+  `doctor` flags a JDK outside 17–27, including one on `PATH` or in `JAVA_HOME`
+  that would be used ahead of a suitable one installed elsewhere. Installing
+  `openjdk@17` fixes the first case; for the second, set `JAVA_HOME` to it as
+  well.
 
 `swift-pwa build --target android` also writes the resolved SDK path into the
 generated project's `local.properties`, so `cd build/<Name>-android && ./gradlew
@@ -399,11 +401,11 @@ One more automatic safeguard runs on the way in:
 > `.build/<triple>/.swiftpwa-abi-fingerprint` (two readable lines). On a build
 > predating this guard, `rm -rf .build/*android*` and rebuild.
 
-The bundler also drops a vendored Gradle 8.10.2 wrapper into the
+The bundler also drops a vendored Gradle 9.9.4 wrapper into the
 generated project (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`) so
 `./gradlew assembleDebug` works straight out of the scaffold — no
-separate Gradle install required, just JDK 17. The wrapper itself
-fetches Gradle 8.10.2 from `services.gradle.org` on first run; cache
+separate Gradle install required, just a JDK. The wrapper itself
+fetches Gradle 9.9.4 from `services.gradle.org` on first run; cache
 hits are zero-cost thereafter.
 
 ```bash
@@ -428,8 +430,8 @@ cd build/android/MyApp-android
   "window": { "title": "MyApp" },
   "android": {
     "package_id": "com.example.myapp",
-    "min_sdk": 26,
-    "target_sdk": 34,
+    "min_sdk": 28,
+    "target_sdk": 36,
     "abis": ["arm64-v8a", "x86_64"],
     "version_code": 1
   }
@@ -439,6 +441,21 @@ cd build/android/MyApp-android
 All fields are optional; sensible defaults are derived from the
 top-level keys. The CLI flag `--android-abis` overrides
 `android.abis` when both are set.
+
+**`target_sdk` has to be 36 or higher to publish on Google Play**, for a new app
+or an update, since August 31, 2026. `init` writes the number into `pwa.json`,
+so a project scaffolded by an older CLI still says 34; the build prints a note.
+Raising it changes how Android treats the app:
+
+- On a screen at least 600dp wide (a tablet, an unfolded foldable), an app
+  can't lock its orientation or refuse to be resized.
+- An app can't take audio focus from the background (from 35).
+- Apps draw behind the system bars (from 35). The generated project lays the
+  page out the same way whatever the target and Android version: see
+  [The system bars](#the-system-bars-and-viewport-fit).
+
+The project compiles against SDK 37, newer than the target, because OkHttp asks
+for it. That has no effect on how the app behaves.
 
 ### Vendoring a native library (`android.native_library_dirs`)
 
@@ -970,26 +987,57 @@ the process is still scheduled. A spawned secondary Activity doesn't report —
 it doesn't own the runtime, and its lifecycle would otherwise read as the
 primary's. JS sees the same events through `window.events`.
 
+### The system bars and `viewport-fit`
+
+The page decides how much of the window it gets, with the same tag as on iOS:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+```
+
+- **With `viewport-fit=cover` the page fills the window**, behind the status and
+  navigation bars, and `env(safe-area-inset-*)` says how much of each edge they
+  cover. The page `init` writes is one of these.
+- **Without it the page sits between the bars** and reads zeros. The bars show
+  `window.background_color` behind them, or white.
+
+The keyboard shrinks either kind of page. The tag is followed when it changes,
+and an iframe's doesn't count.
+
+A WebView doesn't act on `viewport-fit` itself, so a small script beside
+`bridge.js` reports it to the Activity, which insets the WebView and hands it
+the insets that are left. The page is first laid out between the bars, so one
+that covers gets a `resize` while it loads. Both parts need WebView 85 or later;
+on an older one every page stays between the bars.
+
+**The bar icons follow `window.background_color`**: light on a dark colour, dark
+on a light one or when it isn't set. They don't follow the page, so an app whose
+page covers the window with a dark header needs a dark `background_color`, or
+its clock and battery are hard to read.
+
+Check a device with
+`Scripts/verify-android-viewport-fit.sh -s <serial>`, which builds an app with a
+page of each kind.
+
 ### Fullscreen, cutouts and corners
 
 **`window.setFullscreen(true)` covers the whole display, cutouts included.**
-The generated Activity sets the cutout mode to always (short edges before
-Android 11) for as long as it is immersive, and puts the old mode back after.
-Left at the default, the choice is the maker's: some letterbox the page away
-from a cutout. The page learns where the cutouts are from the bar-region
+The window always reaches under the cutouts (on every edge from Android 11, the
+short ones before), because left at the default the choice is the maker's: some
+letterbox the page away from a cutout. The page learns where the cutouts are from the bar-region
 properties
 ([javascript-api.md](javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui)).
 The Activity reads Android's declared cutouts from the window insets in CSS px
 and hands them to `bridge.js`. The open document gets them at once, and later
 documents get them from a document-start script, which is replaced whenever
-they change. When it isn't immersive the page sits inside the system bars,
-clear of every cutout, and the properties keep their defaults.
+they change. Outside fullscreen the status bar runs beside every cutout, so the
+properties keep their defaults: the insets for a page that covers the window,
+zeros for one between the bars.
 
-**Leaving fullscreen gives `env(safe-area-inset-*)` back its zeros.** Once the
-page is back inside the system bars, Android dispatches no insets to the
-WebView at all, so Chromium would go on reporting the cutout and bars it had in
-fullscreen until a cold start (measured, WebView 157). The Activity hands the
-WebView empty insets as it leaves. The Activity observes insets by overriding
+**Leaving fullscreen gives `env(safe-area-inset-*)` back what it read before.**
+Every change of insets goes through the Activity's root view, which hands the
+WebView what is left after its padding, zeros included. The Activity observes
+insets by overriding
 `dispatchApplyWindowInsets`, not by setting a listener on the WebView: on
 Android 9–11 Chromium sets its own listener there to feed
 `env(safe-area-inset-*)`, and a second one would replace it. Check a device
@@ -1109,10 +1157,10 @@ ways. These shape the public API surface and what to expect:
 - **Most `Window` shape APIs are no-ops** (`setSize`, `setPosition`,
   `minimize`, `maximize`, `focus`). The platform owns those decisions
   on Android. `Window.setFullscreen(true)` hides the system status +
-  navigation bars via `WindowInsetsControllerCompat` and lets the
-  WebView draw edge-to-edge, with transient bars on swipe so system
-  gestures stay reachable; `setFullscreen(false)` restores the
-  default fitted-system-windows layout. See
+  navigation bars via `WindowInsetsControllerCompat` and gives the
+  page the whole display, with transient bars on swipe so system
+  gestures stay reachable; `setFullscreen(false)` puts back the layout
+  the page's `viewport-fit` asks for. See
   [AndroidWindow.swift](../Sources/SwiftPWAAndroid/AndroidWindow.swift)
   for the full list.
 - **DevTools is remote-only.** Android WebView has no programmatic

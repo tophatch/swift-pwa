@@ -279,11 +279,11 @@ enum AndroidToolchain {
         return nil
     }
 
-    /// The JDKs the generated project builds on: AGP 8.5 requires 17+, and
-    /// Gradle 8.10 runs on 23 at most. Above that Gradle stops with the JDK's
-    /// version as its entire message (`What went wrong: 25.0.4.1`). Move the
-    /// upper bound with the vendored Gradle wrapper.
-    static let gradleJDKMajors = 17 ... 23
+    /// The JDKs the generated project builds on: AGP 9.5 requires 17+, and
+    /// Gradle 9.9 runs on 27 at most. Above that Gradle stops with the JDK's
+    /// version as its entire message. Move the upper bound with the vendored
+    /// Gradle wrapper.
+    static let gradleJDKMajors = 17 ... 27
 
     /// Sort key for a JDK (lower is better), or `nil` for one that can't run
     /// the build at all.

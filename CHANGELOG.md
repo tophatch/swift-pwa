@@ -194,6 +194,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Android: an app could crash as it launched or came back to the front.**
+  Each time the Activity resumes, right after a cold launch included, it hands
+  the native side a new reference to its bridge and drops the old one. A call
+  from Swift that had picked up the old one and not used it yet made Android
+  abort the process. It was rare, because the gap is microseconds long: seen
+  once in an ordinary launch, on a Galaxy Tab S10+. An app that calls the bridge
+  constantly crashed in 6 to 8 of 25 resumes. Every call now holds a reference
+  of its own. `Scripts/verify-android-bridge-race.sh -s <serial>` checks it.
+
 - **`drive --simulator` no longer gives up on a simulator that is only slow.**
   The first install and launch after a boot take far longer than later ones: on
   GitHub's macOS runners, up to two minutes and over a minute, against seconds

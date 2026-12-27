@@ -13,16 +13,15 @@
 //     from Swift. The Java methods themselves do the
 //     `runOnUiThread` hop using Android's `Handler`.
 //
-//   - The shim deliberately keeps no synchronization primitives
-//     beyond an atomic-ish `bridge_ref` pointer. Set/cleared at
-//     Activity attach/detach; reads under contention return either
-//     "previous bridge" (best effort) or NULL. We accept a tiny
-//     window of potential UB at teardown rather than introducing
-//     a per-call mutex.
+//   - The bridge is replaced while Swift is calling it: every
+//     `onResume` attaches again, including the one right after launch.
+//     So a call never uses the global ref itself, which could be
+//     deleted under it (ART aborts the process for that). It takes a
+//     local ref while holding the lock that replacing the global one
+//     needs, and that keeps the object alive until the call is done.
 
 #include "include/swiftpwa_android.h"
 
-#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -43,16 +42,16 @@
 
 // ---------------------------------------------------------------------
 // Global state. All globals are touched from JNI threads (binder
-// pool) and from Swift's cooperative pool, so we use atomic ops
-// where the data type allows.
+// pool) and from Swift's cooperative pool.
 // ---------------------------------------------------------------------
 
 static JavaVM *g_vm = NULL;
 
 // Global ref to the Kotlin-side `SwiftPWABridge` instance. Set on
-// `attach_bridge`, cleared on `detach_bridge`. `_Atomic` so the
-// detach path doesn't have to synchronize with concurrent posters.
-static _Atomic(jobject) g_bridge_ref = NULL;
+// `attach_bridge`, cleared on `detach_bridge`. Read, replaced and
+// deleted only under `g_bridge_mu`; calls go through `begin_call`.
+static jobject g_bridge_ref = NULL;
+static pthread_mutex_t g_bridge_mu = PTHREAD_MUTEX_INITIALIZER;
 
 // Cached method IDs on the bridge class. Populated lazily on first
 // call from a JNI-attached thread.
@@ -90,8 +89,8 @@ static void *g_host_event_user = NULL;
 // thread, but a launch intent (e.g. "Open with") is pushed from
 // `MainActivity.onCreate` on the UI thread first — without buffering, that
 // event is dropped and the file that launched the app never reaches JS.
-// Guarded by a dedicated mutex (the only sync primitive in this shim,
-// justified because dispatch and handler-install run on different threads).
+// Guarded by a dedicated mutex, because dispatch and handler-install run on
+// different threads.
 // Capacity is tiny on purpose: launch delivers one event; overflow is
 // dropped rather than grown unboundedly.
 #define SWIFTPWA_HOST_EVENT_BUF_MAX 16
@@ -124,6 +123,39 @@ static void detach_env(int did_attach) {
     if (did_attach && g_vm) {
         (*g_vm)->DetachCurrentThread(g_vm);
     }
+}
+
+/// Start a call into the bridge: this thread's env, and the bridge as a local
+/// ref so that replacing the global one can't free it mid-call. NULL, with
+/// nothing to undo, if no bridge is attached. A bridge is only ever set once
+/// the method IDs are cached, so those need no check of their own.
+static JNIEnv *begin_call(int *did_attach, jobject *bridge) {
+    JNIEnv *env = attach_env(did_attach);
+    if (!env) return NULL;
+    pthread_mutex_lock(&g_bridge_mu);
+    *bridge = g_bridge_ref ? (*env)->NewLocalRef(env, g_bridge_ref) : NULL;
+    pthread_mutex_unlock(&g_bridge_mu);
+    if (!*bridge) {
+        detach_env(*did_attach);
+        return NULL;
+    }
+    return env;
+}
+
+/// Finish a call `begin_call` started. The delete matters on a thread that was
+/// attached already, which keeps its local refs until it returns to Java.
+static void end_call(JNIEnv *env, int did_attach, jobject bridge) {
+    (*env)->DeleteLocalRef(env, bridge);
+    detach_env(did_attach);
+}
+
+/// Put `gref` (or NULL) in place of the current global ref and delete that one.
+static void replace_bridge(JNIEnv *env, jobject gref) {
+    pthread_mutex_lock(&g_bridge_mu);
+    jobject prev = g_bridge_ref;
+    g_bridge_ref = gref;
+    if (prev) (*env)->DeleteGlobalRef(env, prev);
+    pthread_mutex_unlock(&g_bridge_mu);
 }
 
 static int cache_method_ids(JNIEnv *env, jobject bridge) {
@@ -246,11 +278,7 @@ Java_dev_swiftpwa_runtime_SwiftPWABridge_nativeAttach(JNIEnv *env,
         LOGE("nativeAttach: failed to cache bridge method IDs");
         return;
     }
-    // Replace any prior bridge ref atomically.
-    jobject prev = atomic_exchange(&g_bridge_ref, gref);
-    if (prev) {
-        (*env)->DeleteGlobalRef(env, prev);
-    }
+    replace_bridge(env, gref);
     LOGI("bridge attached");
 }
 
@@ -259,40 +287,36 @@ JNIEXPORT void JNICALL
 Java_dev_swiftpwa_runtime_SwiftPWABridge_nativeDetach(JNIEnv *env,
                                                       jobject self) {
     (void)self;
-    jobject prev = atomic_exchange(&g_bridge_ref, NULL);
-    if (prev) {
-        (*env)->DeleteGlobalRef(env, prev);
-    }
+    replace_bridge(env, NULL);
 }
 
 void swiftpwa_android_attach_bridge(void *bridge_ref) {
     // Allow Swift to install a pre-globalized ref directly. Rare; the
     // JNI entry above is the normal path.
-    jobject prev = atomic_exchange(&g_bridge_ref, (jobject)bridge_ref);
-    if (prev) {
-        int attached = 0;
-        JNIEnv *env = attach_env(&attached);
-        if (env) {
-            (*env)->DeleteGlobalRef(env, prev);
-            detach_env(attached);
-        }
+    int attached = 0;
+    JNIEnv *env = attach_env(&attached);
+    if (!env) return;
+    if (bridge_ref && !cache_method_ids(env, (jobject)bridge_ref)) {
+        LOGE("attach_bridge: failed to cache bridge method IDs");
+    } else {
+        replace_bridge(env, (jobject)bridge_ref);
     }
+    detach_env(attached);
 }
 
 void swiftpwa_android_detach_bridge(void) {
-    jobject prev = atomic_exchange(&g_bridge_ref, NULL);
-    if (prev) {
-        int attached = 0;
-        JNIEnv *env = attach_env(&attached);
-        if (env) {
-            (*env)->DeleteGlobalRef(env, prev);
-            detach_env(attached);
-        }
-    }
+    int attached = 0;
+    JNIEnv *env = attach_env(&attached);
+    if (!env) return;
+    replace_bridge(env, NULL);
+    detach_env(attached);
 }
 
 int swiftpwa_android_bridge_is_attached(void) {
-    return atomic_load(&g_bridge_ref) != NULL ? 1 : 0;
+    pthread_mutex_lock(&g_bridge_mu);
+    int is_attached = g_bridge_ref != NULL;
+    pthread_mutex_unlock(&g_bridge_mu);
+    return is_attached;
 }
 
 // ---------------------------------------------------------------------
@@ -301,10 +325,9 @@ int swiftpwa_android_bridge_is_attached(void) {
 
 void swiftpwa_android_post_to_page(const char *json_utf8) {
     if (!json_utf8) return;
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_post_to_page) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     jstring jstr = (*env)->NewStringUTF(env, json_utf8);
     if (jstr) {
@@ -315,15 +338,14 @@ void swiftpwa_android_post_to_page(const char *json_utf8) {
         }
         (*env)->DeleteLocalRef(env, jstr);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 void swiftpwa_android_load_url(const char *url_utf8) {
     if (!url_utf8) return;
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_load_url) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     jstring jstr = (*env)->NewStringUTF(env, url_utf8);
     if (jstr) {
@@ -334,15 +356,14 @@ void swiftpwa_android_load_url(const char *url_utf8) {
         }
         (*env)->DeleteLocalRef(env, jstr);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 void swiftpwa_android_set_title(const char *title_utf8) {
     if (!title_utf8) return;
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_set_title) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     jstring jstr = (*env)->NewStringUTF(env, title_utf8);
     if (jstr) {
@@ -353,29 +374,27 @@ void swiftpwa_android_set_title(const char *title_utf8) {
         }
         (*env)->DeleteLocalRef(env, jstr);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 void swiftpwa_android_set_fullscreen(int on) {
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_set_fullscreen) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     (*env)->CallVoidMethod(env, bridge, g_mid_set_fullscreen, on ? JNI_TRUE : JNI_FALSE);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 void swiftpwa_android_spawn_window(const char *config_json_utf8) {
     if (!config_json_utf8) return;
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_spawn_window) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     jstring jstr = (*env)->NewStringUTF(env, config_json_utf8);
     if (jstr) {
@@ -386,7 +405,7 @@ void swiftpwa_android_spawn_window(const char *config_json_utf8) {
         }
         (*env)->DeleteLocalRef(env, jstr);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 // Heap-boxed pair carried through `evaluateJs`'s long arguments.
@@ -402,21 +421,17 @@ void swiftpwa_android_evaluate_js(const char *snippet_utf8,
         if (done) done(NULL, "swiftpwa: bridge not attached", user);
         return;
     }
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_evaluate_js) {
-        done(NULL, "swiftpwa: bridge not attached", user);
-        return;
-    }
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) {
-        done(NULL, "swiftpwa: failed to attach JNIEnv", user);
+        done(NULL, "swiftpwa: bridge not attached", user);
         return;
     }
     struct eval_box *box = (struct eval_box *)malloc(sizeof(*box));
     if (!box) {
         done(NULL, "swiftpwa: out of memory", user);
-        detach_env(attached);
+        end_call(env, attached, bridge);
         return;
     }
     box->done = done;
@@ -439,7 +454,7 @@ void swiftpwa_android_evaluate_js(const char *snippet_utf8,
         free(box);
         done(NULL, "swiftpwa: failed to allocate JNI string", user);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 // JNI entry: Kotlin calls back here when `evaluateJavascript` resolves.
@@ -469,16 +484,15 @@ Java_dev_swiftpwa_runtime_SwiftPWABridge_nativeEvalDone(JNIEnv *env,
 }
 
 void swiftpwa_android_open_devtools(void) {
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_open_devtools) return;
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) return;
     (*env)->CallVoidMethod(env, bridge, g_mid_open_devtools);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 // ---------------------------------------------------------------------
@@ -502,21 +516,17 @@ void swiftpwa_android_rpc(const char *method_utf8,
         if (done) done(NULL, "swiftpwa: invalid arguments to rpc()", user);
         return;
     }
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_rpc_call) {
-        done(NULL, "swiftpwa: bridge not attached", user);
-        return;
-    }
     int attached = 0;
-    JNIEnv *env = attach_env(&attached);
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
     if (!env) {
-        done(NULL, "swiftpwa: failed to attach JNIEnv", user);
+        done(NULL, "swiftpwa: bridge not attached", user);
         return;
     }
     struct rpc_box *box = (struct rpc_box *)malloc(sizeof(*box));
     if (!box) {
         done(NULL, "swiftpwa: out of memory", user);
-        detach_env(attached);
+        end_call(env, attached, bridge);
         return;
     }
     box->done = done;
@@ -526,7 +536,7 @@ void swiftpwa_android_rpc(const char *method_utf8,
     if (!jmethod) {
         free(box);
         done(NULL, "swiftpwa: failed to allocate JNI method string", user);
-        detach_env(attached);
+        end_call(env, attached, bridge);
         return;
     }
     (*env)->CallVoidMethod(env, bridge, g_mid_rpc_call,
@@ -547,7 +557,7 @@ void swiftpwa_android_rpc(const char *method_utf8,
     }
     if (jmethod) (*env)->DeleteLocalRef(env, jmethod);
     if (jargs)   (*env)->DeleteLocalRef(env, jargs);
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 // JNI entry: Kotlin invokes this exactly once per `rpcCall` to deliver
@@ -649,18 +659,14 @@ void swiftpwa_android_set_main_runner(swiftpwa_android_main_fn run) {
 }
 
 void swiftpwa_android_post_main(void *box) {
-    jobject bridge = atomic_load(&g_bridge_ref);
-    if (!bridge || !g_mid_run_on_main) {
+    int attached = 0;
+    jobject bridge = NULL;
+    JNIEnv *env = begin_call(&attached, &bridge);
+    if (!env) {
         // No bridge yet — drop on the floor. Caller's invariant is
         // that they install the bridge before posting; if they didn't,
         // we'd otherwise leak the box.
         if (g_main_fn) g_main_fn(box); // best-effort: run inline
-        return;
-    }
-    int attached = 0;
-    JNIEnv *env = attach_env(&attached);
-    if (!env) {
-        if (g_main_fn) g_main_fn(box);
         return;
     }
     (*env)->CallVoidMethod(env, bridge, g_mid_run_on_main, (jlong)(uintptr_t)box);
@@ -668,7 +674,7 @@ void swiftpwa_android_post_main(void *box) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);
     }
-    detach_env(attached);
+    end_call(env, attached, bridge);
 }
 
 void swiftpwa_android_run_main_box(void *box) {

@@ -460,12 +460,15 @@ jobs:
           cat /tmp/sim-out.txt
           grep -q object /tmp/sim-out.txt
           # The bar-region properties (#359) resolve to a length: the
-          # safe-area inset, or UIKit's bar region on iOS 27.2 and later.
+          # safe-area inset, or UIKit's bar region on iOS 27.2 and later. 0px
+          # is a valid inset in general, but not at the top of a full-screen
+          # app on an upright iPhone, which is what runs here. WebKit reports 0
+          # for a moment after the page loads, hence the wait.
+          BAR="getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-top-offset').trim()"
           "$GITHUB_WORKSPACE/.build/debug/swift-pwa" drive eval --simulator --timeout 300 \
-            "getComputedStyle(document.documentElement).getPropertyValue('--swiftpwa-bar-top-offset').trim()" \
-            > /tmp/sim-out.txt
+            --wait "parseFloat($BAR) > 0" "$BAR" > /tmp/sim-out.txt
           cat /tmp/sim-out.txt
-          grep -Eq '"[0-9.]+px"' /tmp/sim-out.txt
+          grep -Eq '"[1-9][0-9.]*px"' /tmp/sim-out.txt
 
   # Keyboard, editing and drag against a *running* app — on demand
   # (workflow_dispatch) or weekly, not on every PR.

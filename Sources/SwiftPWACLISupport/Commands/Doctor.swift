@@ -596,12 +596,69 @@ struct Doctor: AsyncParsableCommand {
     /// `which java` with no JDK installed, which made this check pass on a
     /// machine where Gradle then died with "Unable to locate a Java Runtime".
     private static func androidJDK() async -> Check {
+        let env = ProcessInfo.processInfo.environment
+        let java = await AndroidToolchain.resolveJava(env: env)
+        // The JDK Gradle will really run on: `$JAVA_HOME` when set, else
+        // `java` on PATH — which can be a different one from the best installed.
+        var ambient: (origin: String, major: Int?) = ("on PATH", nil)
+        if java == .ambient {
+            if let home = AndroidToolchain.jdk(env: env), home.envVar != nil {
+                ambient = (home.origin, AndroidToolchain.jdkMajorVersion(home.path))
+            } else {
+                ambient.major = await AndroidToolchain.ambientJavaMajor()
+            }
+        }
+        let installed = AndroidToolchain.jdk(env: env.filter { $0.key != "JAVA_HOME" })
+        return jdkCheck(
+            java: java, ambient: ambient,
+            installed: installed.map { ($0.path, AndroidToolchain.jdkMajorVersion($0.path)) }
+        )
+    }
+
+    /// The verdict on what `androidJDK` found, pure so each combination of
+    /// ambient and installed JDKs is testable. A JDK whose version can't be
+    /// read passes: it may well work, and a false alarm would block the build.
+    static func jdkCheck(
+        java: AndroidToolchain.JavaResolution,
+        ambient: (origin: String, major: Int?),
+        installed: (path: String, major: Int?)?
+    ) -> Check {
         let label = "JDK (Gradle)"
-        switch await AndroidToolchain.resolveJava() {
+        let install = "macOS: `brew install openjdk@17`; Linux: `apt install openjdk-17-jdk`"
+        let range = AndroidToolchain.gradleJDKMajors
+        func unsupported(_ major: Int?) -> Int? {
+            major.flatMap { range.contains($0) ? nil : $0 }
+        }
+        func mismatch(_ major: Int, at origin: String, fix: String) -> Check {
+            Check(
+                name: label, ok: false,
+                detail: "JDK \(major), \(origin) — the generated project's Gradle needs "
+                    + "\(range.lowerBound)–\(range.upperBound)",
+                required: true, fix: fix
+            )
+        }
+
+        switch java {
         case .ambient:
-            let detail = AndroidToolchain.jdk().map(\.origin) ?? "on PATH"
-            return Check(name: label, ok: true, detail: detail, required: true, fix: nil)
+            guard let major = unsupported(ambient.major) else {
+                return Check(name: label, ok: true, detail: ambient.origin, required: true, fix: nil)
+            }
+            // An ambient JDK wins over an installed one, so installing 17 isn't
+            // enough by itself: JAVA_HOME has to name it.
+            if let installed, let found = installed.major, range.contains(found) {
+                return mismatch(
+                    major, at: ambient.origin,
+                    fix: "JDK \(found) is already installed; point Gradle at it: JAVA_HOME=\"\(installed.path)\"."
+                )
+            }
+            return mismatch(major, at: ambient.origin, fix: "Install JDK 17 and set JAVA_HOME to it — \(install).")
         case let .discovered(jdk):
+            if let major = unsupported(installed?.major) {
+                return mismatch(
+                    major, at: jdk.path,
+                    fix: "Install JDK 17 alongside it; swift-pwa picks it by itself — \(install)."
+                )
+            }
             // Usable — `deploy` points Gradle at it — but a by-hand
             // `./gradlew` in the staged project would still fail, so say so.
             return Check(
@@ -613,8 +670,7 @@ struct Doctor: AsyncParsableCommand {
             return Check(
                 name: label, ok: false, detail: "no Java runtime found",
                 required: true,
-                fix: "Install JDK 17 so ./gradlew can run — macOS: `brew install openjdk@17`; "
-                    + "Linux: `apt install openjdk-17-jdk`. Android Studio's bundled JBR counts too."
+                fix: "Install JDK 17 so ./gradlew can run — \(install)."
             )
         }
     }

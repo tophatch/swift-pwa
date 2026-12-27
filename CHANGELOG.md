@@ -185,6 +185,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     one-minute threshold without being touched.
   - **Exit codes:** a command that fails on its own keeps its own.
 
+- **`doctor --target android` flags a JDK that Gradle can't run on.** It asked
+  only whether a JDK was there, and Android Studio now bundles JDK 25, while
+  the generated project's Gradle 8.10 runs on 23 at most. So a machine with
+  Android Studio and no other JDK passed every check, and then each build
+  stopped with `What went wrong: 25.0.4.1` and nothing else. The check now
+  reads the version of the JDK Gradle will use. That also covers a too-new
+  `java` on `PATH` or `JAVA_HOME` hiding a suitable JDK installed elsewhere,
+  where it used to name the suitable one. JDK 23 now counts as supported;
+  the range had stopped at 22.
 - **Android: `navigator.onLine` follows the network** (#345). The generated
   manifest declared `INTERNET` but not `ACCESS_NETWORK_STATE`, and without it
   the WebView never tracks connectivity: `navigator.onLine` stayed `true` and

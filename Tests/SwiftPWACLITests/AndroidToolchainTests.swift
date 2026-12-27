@@ -175,14 +175,26 @@ struct AndroidToolchainTests {
         #expect(AndroidToolchain.jdkMajorVersion(fromRelease: "OS_ARCH=\"aarch64\"") == nil)
     }
 
+    @Test("parses the major version from `java --version`")
+    func jdkVersionOutputParse() {
+        let parse = AndroidToolchain.jdkMajorVersion(fromVersionOutput:)
+        #expect(parse("openjdk 25.0.4.1 2026-08-18\nOpenJDK Runtime Environment (build 25.0.4.1)") == 25)
+        #expect(parse("java 21.0.5 2024-10-15 LTS\n") == 21)
+        #expect(parse("openjdk 26-ea 2026-03-17") == 26)
+        #expect(parse("") == nil)
+        #expect(parse("java") == nil)
+    }
+
     @Test("ranks JDKs: 17 best, in-range newest next, above-range last, below-range unusable")
     func jdkRanking() throws {
         let rank = AndroidToolchain.jdkPreferenceRank
         #expect(rank(17) == 0)
         #expect(rank(11) == nil)
         #expect(try #require(rank(21)) < #require(rank(18)))
-        #expect(try #require(rank(22)) < #require(rank(23)))
-        #expect(try #require(rank(23)) < #require(rank(25)))
+        // 23 is the newest Gradle 8.10 runs on; 24 is out of range.
+        #expect(try #require(rank(23)) < #require(rank(18)))
+        #expect(try #require(rank(18)) < #require(rank(24)))
+        #expect(try #require(rank(24)) < #require(rank(25)))
         #expect(try #require(rank(nil)) > #require(rank(25)))
     }
 

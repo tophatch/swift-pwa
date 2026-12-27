@@ -72,7 +72,7 @@ The cross-compile path verified against this repo's `Examples/HelloPWA`:
 | Swift Android SDK                    | e.g. swift-6.4.0-RELEASE_android | `swift sdk install <bundle-url> --checksum <sha>` — take both from the "Swift SDK for Android" download link on <https://www.swift.org/install/macos/> (the path is not guessable from `releases.json`) |
 | Android NDK                          | **r27d**                   | <https://dl.google.com/android/repository/android-ndk-r27d-darwin.zip> (or the linux/windows variant)  |
 | Setup script                         | (run once, older SDKs)     | `ANDROID_NDK_HOME=~/android-ndk-r27d ~/Library/org.swift.swiftpm/swift-sdks/<bundle>.artifactbundle/swift-android/scripts/setup-android-sdk.sh` |
-| JDK 17 *(for `assembleDebug`)*       | any 17.x                   | `brew install openjdk@17` — no `JAVA_HOME` export needed, see [§Toolchain discovery](#toolchain-discovery) |
+| JDK 17 *(for `assembleDebug`)*       | any 17.x (17–23 work)      | `brew install openjdk@17` — no `JAVA_HOME` export needed, see [§Toolchain discovery](#toolchain-discovery) |
 | Android SDK *(for `assembleDebug`)*  | latest                     | Android Studio, or the command-line tools. Found automatically in the standard location; else set `ANDROID_HOME` |
 | Android SDK Platform-Tools (`adb`)   | latest                     | Bundled with Android Studio, or `sdkmanager "platform-tools"`                                          |
 | Gradle wrapper                       | **8.10.2 (vendored)**      | Shipped inside the generated scaffold (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`); no separate install needed. AGP 8.5 + Kotlin 2.0 dependencies are resolved on first wrapper run. |
@@ -128,7 +128,7 @@ standard install. The CLI locates each piece itself — environment variable fir
 | **JDK** | `$JAVA_HOME` · a working `java` on `PATH` · `/Library/Java/JavaVirtualMachines/*` · Homebrew's keg-only `openjdk*` · `/usr/lib/jvm/*` · Android Studio's bundled JBR · `%ProgramFiles%` vendors |
 | **swiftly** (for the toolchain pin, §2) | `$SWIFTLY_BIN_DIR` · `$SWIFTLY_HOME_DIR/bin` · `~/.swiftly/bin` (swiftly 1.x's default home) · `~/.local/share/swiftly/bin` · `~/Library/Application Support/swiftly/bin` |
 
-Notes on the two that bite:
+Notes on the JDK, which bites most often:
 
 - **`java` on `PATH` is not evidence of a JDK on macOS.** `/usr/bin/java` is a
   *stub* that exists on every Mac and exits with "Unable to locate a Java
@@ -138,7 +138,13 @@ Notes on the two that bite:
   Gradle via `JAVA_HOME`.
 - **Multiple JDKs**: the generated project pins AGP 8.5 / Gradle 8.10 and
   compiles to Java 17, so 17 is preferred, then the newest JDK in Gradle's
-  supported 17–22 range. A JDK below 17 is never selected.
+  supported 17–23 range. A JDK below 17 is never selected.
+- **Android Studio's bundled JBR may be too new.** Current releases ship JDK
+  25, which Gradle 8.10 can't run on; it stops with the version as its whole
+  message (`What went wrong: 25.0.4.1`). `doctor` flags a JDK outside 17–23,
+  including one on `PATH` or in `JAVA_HOME` that would be used ahead of a
+  suitable one installed elsewhere. Installing `openjdk@17` fixes the first
+  case; for the second, set `JAVA_HOME` to it as well.
 
 `swift-pwa build --target android` also writes the resolved SDK path into the
 generated project's `local.properties`, so `cd build/<Name>-android && ./gradlew

@@ -34,6 +34,7 @@ enum AndroidToolchain {
     /// How Gradle should get its JDK.
     enum JavaResolution: Equatable {
         /// `$JAVA_HOME`, or a working `java` on PATH — nothing to override.
+        /// Not a claim that Gradle can run on it: see `gradleJDKMajors`.
         case ambient
         /// Nothing usable is ambient, but a JDK is installed here; point
         /// Gradle at it with `JAVA_HOME`.
@@ -166,6 +167,24 @@ enum AndroidToolchain {
         await (try? Shell.capture("java", ["-version"], timeout: 15, discardStderr: true)) != nil
     }
 
+    /// Major version of the `java` on PATH, or nil when it can't be told.
+    /// `--version`, not `-version`: it prints to stdout, which is what
+    /// `capture` reads. JDK 8 doesn't have it, so an 8 reads as unknown.
+    static func ambientJavaMajor() async -> Int? {
+        let output = try? await Shell.capture("java", ["--version"], timeout: 15, discardStderr: true)
+        return output.flatMap(jdkMajorVersion(fromVersionOutput:))
+    }
+
+    /// Pure parse of `java --version`, whose first line is
+    /// `openjdk 25.0.4.1 2026-08-18` (or `java 21.0.5 …` from Oracle).
+    static func jdkMajorVersion(fromVersionOutput output: String) -> Int? {
+        guard let line = output.split(whereSeparator: \.isNewline).first else { return nil }
+        let words = line.split(separator: " ")
+        guard words.count > 1 else { return nil }
+        // An early-access build has no dots: `openjdk 26-ea`.
+        return Int(words[1].prefix(while: \.isNumber))
+    }
+
     /// The best installed JDK, ignoring what's ambient. Ranked by
     /// `jdkPreferenceRank` rather than taken first-found, because the standard
     /// locations hold several JDKs on a typical machine and only some of them
@@ -260,20 +279,25 @@ enum AndroidToolchain {
         return nil
     }
 
+    /// The JDKs the generated project builds on: AGP 8.5 requires 17+, and
+    /// Gradle 8.10 runs on 23 at most. Above that Gradle stops with the JDK's
+    /// version as its entire message (`What went wrong: 25.0.4.1`). Move the
+    /// upper bound with the vendored Gradle wrapper.
+    static let gradleJDKMajors = 17 ... 23
+
     /// Sort key for a JDK (lower is better), or `nil` for one that can't run
     /// the build at all.
     ///
-    /// The generated project pins AGP 8.5 / Gradle 8.10 and compiles to Java
-    /// 17. Gradle 8.10 runs on JDK 17–22 and AGP 8.5 requires 17+, so: prefer
-    /// exactly 17, then the newest in-range JDK, then — only as a last resort,
-    /// oldest first — one above the range (Gradle may still accept it, and a
-    /// real Gradle error beats us claiming no JDK exists). Below 17 is
-    /// excluded: picking one guarantees a failure with a confusing message.
+    /// The generated project compiles to Java 17, so: prefer exactly 17, then
+    /// the newest JDK in `gradleJDKMajors`, then — only as a last resort,
+    /// oldest first — one above the range, so `doctor` can name the JDK that
+    /// is too new rather than claim none exists. Below 17 is excluded: picking
+    /// one guarantees a failure with a confusing message.
     static func jdkPreferenceRank(major: Int?) -> Int? {
         guard let major else { return 3000 } // unversioned: usable, ranked last
         if major == 17 { return 0 }
-        if major < 17 { return nil }
-        if major <= 22 { return 1000 - major }
+        if major < gradleJDKMajors.lowerBound { return nil }
+        if gradleJDKMajors.contains(major) { return 1000 - major }
         return 2000 + major
     }
 

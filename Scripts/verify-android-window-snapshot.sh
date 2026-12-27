@@ -226,7 +226,11 @@ cat > "$APP_DIR/web/index.html" <<'HTML'
       t1 = performance.now();
       taken = m;
       return new Promise(function (r) {
-        requestAnimationFrame(function () { r(); });
+        // A callback's time is when its frame began, so the first one to run
+        // can carry a time from just before the call returned.
+        requestAnimationFrame(function wait(t) {
+          if (t >= t1) r(); else requestAnimationFrame(wait);
+        });
         setTimeout(r, 1000);
       });
     }).then(function () {

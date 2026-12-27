@@ -42,6 +42,7 @@ ADB=(adb)
 CDP=("$REPO/Scripts/android-cdp-eval.py")
 if [ -n "$SERIAL" ]; then
     ADB=(adb -s "$SERIAL")
+    export ANDROID_SERIAL="$SERIAL"
     CDP+=(-s "$SERIAL")
 fi
 

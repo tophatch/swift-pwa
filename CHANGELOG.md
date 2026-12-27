@@ -5,7 +5,18 @@ All notable changes to swift-pwa will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-27
+
+**Updating from 0.12:**
+
+- **Linux** builds need Swift 6.4. Run `swift-pwa generate-ci --force` to move a
+  generated release workflow to it.
+- **Android** apps fill the whole window if the page has `viewport-fit=cover`,
+  which the page `init` writes does. Check headers and footers on a device.
+- **Google Play** needs `android.target_sdk` 36 in `pwa.json`. `init` writes the
+  number into each project, so an existing one keeps 34 until you change it.
+- **Android** apps built with 0.12 can crash on coming back to the front. They
+  need a rebuild with this version to get the fix.
 
 ### Added
 

@@ -130,8 +130,8 @@ swift-pwa deploy --target ios --simulator
 ```
 
 Builds, boots a simulator if none is running (an explicit `--device <name|udid>`
-is booted on demand; otherwise a booted one is reused, else the first available
-iOS simulator is booted), installs, and launches.
+is booted on demand; otherwise a booted one is reused, else the first simulator
+of the newest installed iOS version is booted), installs, and launches.
 
 ### Physical device
 

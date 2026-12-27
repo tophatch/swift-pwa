@@ -228,7 +228,7 @@ cd build/android/MyApp-android
 
 ### Getting it to users
 
-Upload the `.aab` to the Google Play Console for the Play Store, or hand out the `.apk` directly for sideloading / your own testers.
+Upload the `.aab` to the Google Play Console for the Play Store (Google Play only takes apps whose `android.target_sdk` in `pwa.json` is **36** or higher; a project made before 0.13 still says 34), or hand out the `.apk` directly for sideloading / your own testers.
 
 > **Talking to a device on your LAN over plain `http://`?** Android blocks cleartext by default — opt specific hosts in with `android.network.cleartext_domains` in `pwa.json`. See [docs/android-setup.md](../android-setup.md).
 

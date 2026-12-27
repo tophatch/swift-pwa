@@ -2,7 +2,7 @@
 
 Build your app as a web frontend — HTML/CSS/JS, or React/Vue/Svelte — and ship it as a genuine native app on macOS, iOS, Linux, Windows, and Android, all from one Swift package. `swift-pwa` wraps each platform's own system webview in a thin native shell, so there's no bundled browser and downloads stay small (5–15 MB). It's Tauri or Wails for the Swift world, with on-device AI built in.
 
-> **Status:** [`v0.12.0`](https://github.com/tophatch/swift-pwa/releases/tag/v0.12.0) is the current release. macOS 15+, iOS 18+, Linux (GTK3 / GTK4), Windows 11 (WebView2), and Android (API 28+) are all first-class — one Swift package, one JS API, one CLI, five platforms from the same source.
+> **Status:** [`v0.13.0`](https://github.com/tophatch/swift-pwa/releases/tag/v0.13.0) is the current release. macOS 15+, iOS 18+, Linux (GTK3 / GTK4), Windows 11 (WebView2), and Android (API 28+) are all first-class — one Swift package, one JS API, one CLI, five platforms from the same source.
 >
 > This is young, fast-moving software (pre-1.0, under heavy active development) — expect rapid iteration and the occasional breaking change before 1.0. **Feedback, [issues](https://github.com/tophatch/swift-pwa/issues), and contributions are very welcome** — real-world usage reports are especially valuable at this stage.
 
@@ -172,7 +172,7 @@ Required keys: `id`, `name`, `version`, `web`, `window`. The `macos` / `ios` / `
 
 **`window.remember_state`** persists the window's size — and, where the platform allows, position — across launches, restoring it next time (on by default for apps scaffolded with `init`). It maps to `WindowConfig.rememberState` in `App.swift`; geometry is saved to a `window-state.json` in the per-app data directory. **Desktop only:** macOS / GTK3 / Windows restore both size and position; GTK4 / Wayland restore size only (the compositor owns placement); iOS / Android windows are full-screen, so it's a no-op. A multi-window app sets a distinct `WindowConfig.stateKey` per window so their frames are tracked separately.
 
-**`window.background_color`** is the colour the native surface is painted before the page's first paint — and, on iOS, the colour of the rubber-band overscroll area, so it stays on screen during every bounce. It takes a hex string, or a light/dark pair that **every** backend now resolves against the live system appearance and re-resolves when the user switches themes: `UIColor` / `NSColor` dynamic providers on Apple, `GtkSettings:gtk-application-prefer-dark-theme` on Linux (measured: WebKitGTK derives the page's own `prefers-color-scheme` from the same property), the `AppsUseLightTheme` theme setting on Windows, and a DayNight resource theme on Android. On iOS the pair also drives the launch screen, via a colour set in the compiled asset catalog.
+**`window.background_color`** is the colour the native surface is painted before the page's first paint — and, on iOS, the colour of the rubber-band overscroll area, so it stays on screen during every bounce. It takes a hex string, or a light/dark pair that **every** backend now resolves against the live system appearance and re-resolves when the user switches themes: `UIColor` / `NSColor` dynamic providers on Apple, `GtkSettings:gtk-application-prefer-dark-theme` on Linux (measured: WebKitGTK derives the page's own `prefers-color-scheme` from the same property), the `AppsUseLightTheme` theme setting on Windows, and a DayNight resource theme on Android. On iOS the pair also drives the launch screen, via a colour set in the compiled asset catalog. On Android it also shows behind the status and navigation bars, unless the page has `viewport-fit=cover` and draws there itself.
 
 ```json
 "window": { "background_color": { "light": "#F4F4F2", "dark": "#0C0D0E" } }
@@ -489,7 +489,7 @@ Per-platform walkthroughs (toolchain, build, codesign, device install, known cav
 
 - **macOS** — [docs/macos-setup.md](docs/macos-setup.md): Xcode 26+, `.app` bundling, Developer ID signing, notarization.
 - **iOS** — [docs/ios-setup.md](docs/ios-setup.md): Simulator runtime install, `.app` install via `simctl`, and on-device install + launch via `swift-pwa deploy` (with free-team profile minting).
-- **Linux** — [docs/linux-setup.md](docs/linux-setup.md): Ubuntu 24.04+ + Swift 6.0, GTK3 + WebKitGTK 4.1 by default or GTK4 + WebKitGTK 6.0 via `SWIFT_PWA_GTK4=1`, AppImage builds.
+- **Linux** — [docs/linux-setup.md](docs/linux-setup.md): Ubuntu 24.04+ + Swift 6.4, GTK3 + WebKitGTK 4.1 by default or GTK4 + WebKitGTK 6.0 via `SWIFT_PWA_GTK4=1`, AppImage builds.
 - **Windows** — [docs/windows-setup.md](docs/windows-setup.md): Swift 6 on Windows, Visual Studio Build Tools, the WebView2 SDK / static loader, and the portable `.exe` bundler.
 - **Android** — [docs/android-setup.md](docs/android-setup.md): the Swift Android SDK and the toolchain that matches it, NDK r27d, JDK 17–27 + AGP 9.5, the `@_cdecl` entry-point boilerplate, and the Gradle scaffold the `swift-pwa build --target android` bundler emits. [docs/android-on-device-testing.md](docs/android-on-device-testing.md) covers driving the page from the host over `adb forward` + Chrome DevTools Protocol.
 

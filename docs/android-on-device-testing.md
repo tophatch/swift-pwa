@@ -62,7 +62,7 @@ export PATH=$ANDROID_HOME/platform-tools:$PATH
 
 cd Examples/HelloPWA
 rm -rf build/android/HelloPWA-android
-swiftly run +6.2.0 swift run --package-path ../.. swift-pwa build \
+swift run --package-path ../.. swift-pwa build \
   --target android --cross-compile-android --android-abis arm64-v8a
 cd build/android/HelloPWA-android
 ./gradlew --no-daemon assembleDebug

@@ -19,7 +19,7 @@ Windows handles the rest via `import WinSDK`.
 
 | Component                              | Install                                                                                         |
 |----------------------------------------|-------------------------------------------------------------------------------------------------|
-| Swift 6.0+ for Windows                 | <https://www.swift.org/install/windows/> — or `winget install --id Swift.Toolchain`             |
+| Swift 6.2+ for Windows (6.1.2 writes files as zeros) | <https://www.swift.org/install/windows/> — or `winget install --id Swift.Toolchain` |
 | Visual Studio Build Tools              | "Desktop development with C++" workload — supplies `cl.exe`, MSVC libs, the Windows 10/11 SDK   |
 | WebView2 SDK                           | NuGet package `Microsoft.Web.WebView2` (≥ 1.0.2210)                                             |
 | Windows Implementation Libraries (WIL) | NuGet package `Microsoft.Windows.ImplementationLibrary` — `<wil/com.h>` is used by the COM shim |

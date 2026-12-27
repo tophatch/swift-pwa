@@ -5,6 +5,18 @@ All notable changes to swift-pwa will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`init` indents the end of `App.swift` like the rest of it.** `backgroundColor`
+  and `rememberState` landed eight spaces too deep. The Swift files it writes also
+  end with a newline now, and a doubled blank line is gone.
+- **The driver docs cover dragging over the protocol.** `input.pointer` takes a
+  `buttons` list, and a `move` without `buttons: ["left"]` is a hover, so a client
+  written from the docs sent drags the page never saw. The table left it out, and
+  `input.key`'s `activate` too.
+
 ## [0.13.0] - 2026-12-27
 
 **Updating from 0.12:**

@@ -237,6 +237,43 @@ struct InitTests {
         #expect(!without.contains("backgroundColor:"))
     }
 
+    /// The optional lines are spliced into the template as strings, which a
+    /// multiline literal doesn't re-indent, so nothing but this stops them
+    /// landing at the template's own depth.
+    @Test("generated App.swift is indented like the code around it")
+    func appSwiftIndentation() {
+        let out = Templates.mainSwift(
+            structName: "MyApp",
+            window: .init(title: "X", backgroundColor: .single("#FFFFFF"), rememberState: true),
+            macos: Self.macos(lastWindowClosed: "quit"),
+            externalUrls: .init(schemes: ["things"], offOriginNavigation: "in-app")
+        )
+        #expect(out.contains("""
+            _ = try ctx.createWindow(WindowConfig(
+                title: "X",
+                size: Size(width: 1024, height: 768),
+                resizable: true,
+                fullscreen: false,
+                content: content,
+                backgroundColor: "#FFFFFF",
+                rememberState: true
+            ))
+        }
+        """))
+        let lines = out.components(separatedBy: "\n")
+        for line in lines where line.contains("ctx.lastWindowClosed") || line.contains("ctx.externalURLs") {
+            #expect(line.hasPrefix("    ctx."), "\(line)")
+        }
+        #expect(!out.contains("\n\n\n"))
+        for file in [
+            out,
+            Templates.packageSwift(name: "MyApp"),
+            Templates.androidEntrySwift(name: "MyApp", packageId: "com.example.app")
+        ] {
+            #expect(file.hasSuffix("\n") && !file.hasSuffix("\n\n"))
+        }
+    }
+
     @Test("generated App.swift emits lastWindowClosed only when it isn't the default")
     func appSwiftThreadsLastWindowClosed() {
         // The default is `.reopen`, so saying so in generated source would be

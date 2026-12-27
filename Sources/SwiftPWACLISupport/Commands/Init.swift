@@ -382,6 +382,7 @@ enum Templates {
                 ),
             ]
         )
+
         """
     }
 
@@ -418,6 +419,10 @@ enum Templates {
         // generated WindowConfig keeps `nil` (platform default) otherwise. A
         // light/dark pair is carried through as a pair — every backend
         // resolves it against the live system appearance.
+        //
+        // Eight spaces, not this file's own depth: an interpolated string isn't
+        // subject to a multiline literal's indent stripping, so everything
+        // spliced into the template below is written at the depth it lands at.
         let backgroundColorArg: String = window.backgroundColor.map { background in
             let value = switch background {
             case let .single(hex):
@@ -425,13 +430,13 @@ enum Templates {
             case let .dayNight(light, dark):
                 ".dayNight(light: \(swiftLiteral(light)), dark: \(swiftLiteral(dark)))"
             }
-            return ",\n                backgroundColor: \(value)"
+            return ",\n        backgroundColor: \(value)"
         } ?? ""
         // Persist window size/position across launches when pwa.json opts in
         // (the `init` scaffold sets `remember_state: true`). Desktop-only at
         // runtime; a no-op on iOS/Android. `stateKey` distinguishes windows in
         // a multi-window app — the single generated window uses the default.
-        let rememberStateArg = (window.rememberState ?? false) ? ",\n                rememberState: true" : ""
+        let rememberStateArg = (window.rememberState ?? false) ? ",\n        rememberState: true" : ""
         // What happens when the last window closes (macOS only — see
         // `LastWindowClosedPolicy`). Emitted only when pwa.json asks for
         // something other than the default, so the generated file stays quiet
@@ -446,13 +451,11 @@ enum Templates {
             case .keepRunning: "keepRunning"
             case .quit: "quit"
             }
-            // Four spaces, not the template's own indentation: an interpolated
-            // string isn't subject to a multiline literal's indent stripping,
-            // so this has to be written at the depth it lands at.
+            // Four spaces: the depth it lands at, as with `backgroundColorArg`.
             return "\n    ctx.lastWindowClosed = .\(caseName)\n"
         }()
         // Which URLs the app may hand to the OS, and what an off-origin
-        // navigation does (`external_urls` in pwa.json). Same four-space
+        // navigation does (`external_urls` in pwa.json). Same indentation
         // caveat as above. Emitted only for what the manifest actually asks
         // for: the defaults — the four web schemes, off-origin navigation to
         // the system browser — need no code.
@@ -531,7 +534,6 @@ enum Templates {
                 )
             }
 
-
             // This WindowConfig is the *runtime* source of truth for the
             // window — pwa.json's `window` block only seeds these values
             // at `swift-pwa init` time and is otherwise build metadata, so
@@ -545,6 +547,7 @@ enum Templates {
                 content: content\(backgroundColorArg)\(rememberStateArg)
             ))
         }
+
         """
     }
 
@@ -598,6 +601,7 @@ enum Templates {
                 }
             }
         #endif
+
         """
     }
 

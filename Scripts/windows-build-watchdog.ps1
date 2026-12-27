@@ -28,7 +28,10 @@
     How long a clang may sit at zero CPU before it counts as stuck. Default 3.
 
 .PARAMETER Retries
-    How many times to rerun the command after a stall. Default 1.
+    How many times to rerun the command after a stall. Default 3: on hosted
+    runners under Swift 6.4 about one attempt in three stalls (17 in 13 runs of
+    bundle-smoke-windows, on 6.4.0 and 6.4.4 alike), so with one retry a job of
+    three builds ran out of them about a quarter of the time.
 
 .EXAMPLE
     ./Scripts/windows-build-watchdog.ps1 -- swift build -c release @flags
@@ -39,7 +42,7 @@
 # So the two options are read off the front of $args by hand.
 $ErrorActionPreference = "Continue"
 $StallMinutes = 3.0
-$Retries = 1
+$Retries = 3
 $rest = @($args)
 while ($rest.Count -gt 0) {
     $word = [string]$rest[0]

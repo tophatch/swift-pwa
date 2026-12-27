@@ -226,7 +226,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   processes at zero CPU for the whole stall. `Scripts/windows-build-watchdog.ps1`
   wraps a build and acts on exactly that: a `clang` under it with no CPU for
   three minutes means a stall. It prints their command lines, kills the
-  stalled build and runs it once more. Every Windows build in `ci.yml` and
+  stalled build and runs it again, up to three times: with one retry, 3 of 13
+  runs of the bundle job still ran out. Every Windows build in `ci.yml` and
   `release.yml` goes through it. Tested on Windows 11 arm64:
   - **A real stall:** a `clang -E -dM` writing into a pipe nobody reads was
     caught and killed, retried, and given up on once retries ran out.

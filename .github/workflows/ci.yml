@@ -235,11 +235,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Install Swift
-        uses: swift-actions/setup-swift@v2
-        with:
-          # Same floor as the GTK jobs — see the note there.
-          swift-version: "6.2"
+      - uses: ./.github/actions/setup-swift-linux
       - name: Install GTK3 + WebKitGTK 4.1 + libayatana-appindicator3
         # The GStreamer plugins are for the served-media step: WebKitGTK plays
         # media through GStreamer, and without a demuxer and decoder for the
@@ -396,8 +392,8 @@ jobs:
         uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           # The patch component is required: see next-toolchain-windows.
-          swift-version: swift-6.4.0-release
-          swift-build: 6.4.0-RELEASE
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
       - name: Report the toolchain
         run: swift --version
       - name: Install WebView2 SDK + WIL (NuGet)
@@ -664,23 +660,27 @@ jobs:
 
   # MARK: - Next-toolchain canaries
   #
-  # Every job above pins its toolchain (Linux 6.2, Windows 6.3.1), and those
-  # pins are *floors* worth keeping — the GTK4 backend doesn't render below 6.2,
-  # and Foundation's file writing is broken on Windows before 6.3.1. The cost is
-  # that nothing gating a PR has ever run `swiftbuild`, the engine Swift 6.4
-  # made the default, so three engine-behaviour breaks in a row (#218, #219,
-  # #229) reached a real box before anything in CI went red. Each one compiled
-  # every target cleanly and failed at the **product link of an app** — which is
-  # why these jobs link `Examples/HelloPWA` rather than stopping at
+  # Every job above pins its toolchain (Linux 6.4.4, Windows 6.3.1), and those
+  # pins are *floors* worth keeping: what an adopter may build with, so what has
+  # to be tested. The cost is that nothing gating a PR meets the release after
+  # them. While Linux was pinned at 6.2, nothing ran `swiftbuild`, the engine
+  # Swift 6.4 made the default, so three engine-behaviour breaks in a row (#218,
+  # #219, #229) reached a real box before anything in CI went red. Each one
+  # compiled every target cleanly and failed at the **product link of an app** —
+  # which is why these jobs link `Examples/HelloPWA` rather than stopping at
   # `swift build`, and why a fresh `swift-pwa init` app would be the wrong
   # vehicle (it depends on the *released* package, not this checkout).
+  #
+  # Windows still waits on its own move to 6.4. The Linux canary repeats the
+  # gating jobs until its version is raised past theirs: do that with each
+  # release.
   #
   # Deliberately not on the PR gate: they track whatever release is current, so
   # they can go red for a toolchain regression that isn't ours, and a check that
   # can fail for someone else's reasons must never be able to block a merge.
   # Weekly on the cron above, or `workflow_dispatch` on demand. They are not in
   # the branch-protection list, and matrixing the pinned jobs instead would have
-  # renamed their checks (`linux-gtk4 (6.2)`) and wedged every PR on a required
+  # renamed their checks (`linux-gtk4 (6.4)`) and wedged every PR on a required
   # check that no longer exists.
   #
   # **When one goes red**, the question is ours or theirs. Ours: fix it, and add
@@ -705,40 +705,17 @@ jobs:
       SWIFT_RELEASE: "6.4.4"
     steps:
       - uses: actions/checkout@v7
-      - name: Install GTK3 + WebKitGTK 4.1 + the toolchain's own runtime deps
+      - name: Install GTK3 + WebKitGTK 4.1
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libgtk-3-dev \
             libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            libcurl4-openssl-dev \
-            libncurses-dev \
-            libpython3-dev \
-            libsqlite3-0 \
-            libxml2-dev
+            libayatana-appindicator3-dev
       - name: Install the Swift release under test
-        # Neither installer this repo uses elsewhere can fetch it:
-        # `swift-actions/setup-swift@v2` answers `Version "6.4" is not
-        # available`, and `swiftly install 6.4.0` 404s on a URL it builds
-        # *without* the patch component. swift.org's own path keeps it
-        # (`swift-6.4.0-release/…/swift-6.4.0-RELEASE-…`) while the compiler
-        # banner prints `swift-6.4-RELEASE`, which is the trap in the middle.
-        # So take the tarball directly, from the version pinned above.
-        run: |
-          set -euo pipefail
-          base="https://download.swift.org/swift-${SWIFT_RELEASE}-release/ubuntu2404"
-          name="swift-${SWIFT_RELEASE}-RELEASE-ubuntu24.04"
-          curl -fsSL "${base}/swift-${SWIFT_RELEASE}-RELEASE/${name}.tar.gz" -o /tmp/swift.tar.gz
-          sudo mkdir -p /opt/swift
-          # Strip only the version-named top directory, never the `usr/` under
-          # it: `swift --version` runs fine from a flattened `bin/`, but
-          # swiftbuild derives the toolchain root from the binary's path and
-          # then looks for `swiftc` relative to the *working directory*
-          # (`…/swift-pwa/swiftc is not an executable file`). Keep the layout
-          # swiftly and the distro packages use.
-          sudo tar xzf /tmp/swift.tar.gz -C /opt/swift --strip-components=1
-          echo "/opt/swift/usr/bin" >> "$GITHUB_PATH"
+        uses: ./.github/actions/setup-swift-linux
+        with:
+          version: ${{ env.SWIFT_RELEASE }}
       - name: Report the toolchain under test
         # First line of any failure report: which release, which engine.
         run: swift --version
@@ -948,17 +925,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install Swift 6.0
-        uses: swift-actions/setup-swift@v2
-        with:
-          # 6.2 floor on Linux, not 6.0: the GTK4 backend does not render
-          # under 6.0.3 — the app comes up on about:blank because the custom
-          # `pwa://` scheme handler is never invoked, silently and with no
-          # error. Verified on a real GTK4 box: same commit, body 0 under
-          # 6.0.3 and a fully loaded page under 6.2 / 6.3.1. Keep this in step
-          # with `.swift-version`, which swiftly honours inside the checkout.
-          swift-version: "6.2"
-      - run: swift --version
+      - uses: ./.github/actions/setup-swift-linux
       - name: Install GTK3 + WebKitGTK + Vulkan link/build deps
         # GTK3 dev: the default package graph includes the GTK system-library
         # targets, and `swift test` compiles every test target into one bundle —
@@ -1098,18 +1065,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install Swift 6.0
-        uses: swift-actions/setup-swift@v2
-        with:
-          # 6.2 floor on Linux, not 6.0: the GTK4 backend does not render
-          # under 6.0.3 — the app comes up on about:blank because the custom
-          # `pwa://` scheme handler is never invoked, silently and with no
-          # error. Verified on a real GTK4 box: same commit, body 0 under
-          # 6.0.3 and a fully loaded page under 6.2 / 6.3.1. Keep this in step
-          # with `.swift-version`, which swiftly honours inside the checkout.
-          swift-version: "6.2"
-      - name: Show Swift version
-        run: swift --version
+      - uses: ./.github/actions/setup-swift-linux
       - name: Install GTK3 + WebKitGTK 4.1 + libayatana-appindicator3
         # Required so SwiftPM's package graph resolution doesn't fail
         # on the pkgConfig declarations for the GTK system-library targets,
@@ -1159,18 +1115,7 @@ jobs:
       SWIFT_PWA_GTK4: "1"
     steps:
       - uses: actions/checkout@v7
-      - name: Install Swift 6.0
-        uses: swift-actions/setup-swift@v2
-        with:
-          # 6.2 floor on Linux, not 6.0: the GTK4 backend does not render
-          # under 6.0.3 — the app comes up on about:blank because the custom
-          # `pwa://` scheme handler is never invoked, silently and with no
-          # error. Verified on a real GTK4 box: same commit, body 0 under
-          # 6.0.3 and a fully loaded page under 6.2 / 6.3.1. Keep this in step
-          # with `.swift-version`, which swiftly honours inside the checkout.
-          swift-version: "6.2"
-      - name: Show Swift version
-        run: swift --version
+      - uses: ./.github/actions/setup-swift-linux
       - name: Install GTK4 + WebKitGTK 6.0
         # `SWIFT_PWA_GTK4=1` swaps the package graph to use the GTK4 /
         # WebKitGTK 6.0 system-library targets; pkgConfig resolution
@@ -1356,28 +1301,9 @@ jobs:
     needs: macos
     steps:
       - uses: actions/checkout@v7
-      - name: Install Swift toolchain runtime deps
-        # `ubuntu-24.04` images don't preinstall libcurl4-openssl-dev,
-        # and swiftly's post-install dependency check exits non-zero
-        # without it — even though the toolchain itself extracts fine.
-        # libsecret-1-dev used to be here too; CSecretShim `dlopen`s libsecret
-        # now, so nothing includes its headers at build time (#199).
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
-      - name: Install Swiftly
-        # Swiftly is the canonical way to install pinned Swift
-        # toolchains on Linux — `swift-actions/setup-swift` doesn't
-        # publish 6.2.x point-releases, and the Swift Android SDK 6.2
-        # requires the matching 6.2.0 compiler (.swiftmodule format
-        # isn't ABI-stable across patch releases yet).
-        run: |
-          curl -fsSL https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz | tar -xz
-          ./swiftly init --quiet-shell-followup --assume-yes --skip-install
-          echo "$HOME/.local/share/swiftly/bin" >> $GITHUB_PATH
-      - name: Install Swift 6.2.0
-        run: |
-          swiftly install 6.2.0
-          swiftly use 6.2.0
-          swift --version
+      # For the CLI alone: nothing here is compiled against the Swift Android
+      # SDK, which is what would need its own exact release.
+      - uses: ./.github/actions/setup-swift-linux
       - name: Set up JDK 17
         # The lowest the generated project builds on (AGP 9.5), so the
         # floor the docs promise is the one that gets built.

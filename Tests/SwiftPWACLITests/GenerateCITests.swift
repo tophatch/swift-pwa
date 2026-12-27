@@ -109,6 +109,27 @@ struct GenerateCITests {
         }
     }
 
+    /// Linux installs Swift from swift.org rather than through an action, so its
+    /// version is in none of the lines the test above reads.
+    @Test("Linux builds on one Swift release: ours, the generated workflow's, and .swift-version")
+    func linuxSwiftReleaseTracksOurs() throws {
+        // …/Tests/SwiftPWACLITests/<this>.swift → repo root.
+        let repo = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let release = Templates.linuxSwiftRelease
+        let action = try String(
+            contentsOf: repo.appendingPathComponent(".github/actions/setup-swift-linux/action.yml"), encoding: .utf8
+        )
+        #expect(action.contains("default: \"\(release)\""))
+        #expect(Templates.releaseWorkflowYml(version: "1.0.0").contains("SWIFT_RELEASE: \"\(release)\""))
+        // The patch component is what the download path needs, on x.y.0 too.
+        #expect(release.split(separator: ".").count == 3)
+        // `.swift-version` names the minor alone, so swiftly takes any patch.
+        let pinned = try String(contentsOf: repo.appendingPathComponent(".swift-version"), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(release.hasPrefix(pinned + "."))
+    }
+
     /// The same drift, for actions: an old major runs on a Node release GitHub
     /// retires, and an adopter's first sign of it is a failed tag push.
     @Test("the emitted workflow uses the same action versions as our own")

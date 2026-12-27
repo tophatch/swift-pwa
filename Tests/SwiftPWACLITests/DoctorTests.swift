@@ -34,6 +34,68 @@ struct DoctorTests {
     }
 }
 
+/// The JDK check has to judge the JDK Gradle will run on. Android Studio's
+/// bundled runtime moves ahead of the Gradle version the generated project
+/// pins, and a check that only asked "is there a JDK" passed a machine whose
+/// every build failed.
+@Suite("swift-pwa doctor — Gradle's JDK")
+struct DoctorJDKTests {
+    private static let jbr = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    private static let brew17 = "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"
+    private static let nothing: (origin: String, major: Int?) = ("on PATH", nil)
+
+    private static func discovered(_ path: String) -> AndroidToolchain.JavaResolution {
+        .discovered(AndroidToolchain.Found(path: path, envVar: nil))
+    }
+
+    @Test("fails when the only JDK is newer than Gradle runs on, and says to install 17")
+    func onlyTooNew() {
+        let check = Doctor.jdkCheck(java: Self.discovered(Self.jbr), ambient: Self.nothing, installed: (Self.jbr, 28))
+        #expect(!check.ok)
+        #expect(check.required)
+        #expect(check.detail.contains("JDK 28"))
+        #expect(check.detail.contains(Self.jbr))
+        #expect(check.fix?.contains("openjdk@17") == true)
+    }
+
+    @Test("passes every JDK in Gradle's range, wherever it came from", arguments: [17, 21, 25, 27])
+    func inRange(major: Int) {
+        #expect(Doctor.jdkCheck(java: Self.discovered("/jdk"), ambient: Self.nothing, installed: ("/jdk", major)).ok)
+        #expect(Doctor.jdkCheck(java: .ambient, ambient: ("on PATH", major), installed: nil).ok)
+    }
+
+    @Test("judges the ambient JDK, not a better one installed beside it")
+    func ambientShadowsInstalled() {
+        let check = Doctor.jdkCheck(java: .ambient, ambient: ("on PATH", 28), installed: (Self.brew17, 17))
+        #expect(!check.ok)
+        #expect(check.detail.contains("on PATH"))
+        // 17 is there already, so the fix is to point at it, not install it.
+        #expect(check.fix?.contains("JAVA_HOME=\"\(Self.brew17)\"") == true)
+        #expect(check.fix?.contains("brew install") == false)
+    }
+
+    @Test("an ambient JDK outside the range asks for JAVA_HOME as well as an install", arguments: [8, 11, 28, 30])
+    func ambientUnsupported(major: Int) {
+        let check = Doctor.jdkCheck(java: .ambient, ambient: ("$JAVA_HOME (/jdk)", major), installed: (Self.jbr, 28))
+        #expect(!check.ok)
+        #expect(check.detail.contains("$JAVA_HOME (/jdk)"))
+        #expect(check.fix?.contains("set JAVA_HOME") == true)
+    }
+
+    @Test("a JDK whose version can't be read passes")
+    func unknownVersion() {
+        #expect(Doctor.jdkCheck(java: .ambient, ambient: Self.nothing, installed: nil).ok)
+        #expect(Doctor.jdkCheck(java: Self.discovered("/jdk"), ambient: Self.nothing, installed: ("/jdk", nil)).ok)
+    }
+
+    @Test("reports no JDK at all")
+    func missing() {
+        let check = Doctor.jdkCheck(java: .missing, ambient: Self.nothing, installed: nil)
+        #expect(!check.ok)
+        #expect(check.detail == "no Java runtime found")
+    }
+}
+
 /// The audio-session advisory. The pairing it checks — audio present, policy
 /// absent — is the whole design: either half alone has to stay silent, or the
 /// check becomes noise a developer learns to skip past.

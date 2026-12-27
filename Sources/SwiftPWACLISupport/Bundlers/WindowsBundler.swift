@@ -656,15 +656,15 @@ struct WindowsBundler {
             }
         }
 
-        /// Generate AppxManifest.xml. The architecture written into
-        /// `<Identity ProcessorArchitecture="…">` must match the EXE
-        /// SwiftPM produced — when the host's Swift toolchain is x86_64
-        /// and the user passed `--arch arm64` (or vice versa),
-        /// `Add-AppxPackage` rejects the install with a "doesn't match
-        /// current device" error. We don't try to detect that mismatch
-        /// here because cross-compile on Swift-for-Windows is still
-        /// rough; instead, document the constraint in
-        /// `docs/windows-setup.md`.
+        // Generate AppxManifest.xml. The architecture written into
+        // `<Identity ProcessorArchitecture="…">` must match the EXE
+        // SwiftPM produced — when the host's Swift toolchain is x86_64
+        // and the user passed `--arch arm64` (or vice versa),
+        // `Add-AppxPackage` rejects the install with a "doesn't match
+        // current device" error. We don't try to detect that mismatch
+        // here because cross-compile on Swift-for-Windows is still
+        // rough; instead, document the constraint in
+        // `docs/windows-setup.md`.
         func writeAppxManifest(themed: Bool) throws {
             try AppxManifestGenerator.render(
                 manifest: manifest, arch: arch,

@@ -224,7 +224,7 @@ struct RESTImageProviderTests {
         #expect(image.image?.seed == boundSeed)
     }
 
-    @Test func errorPathSurfacesMessage() async throws {
+    @Test func errorPathSurfacesMessage() async {
         let client = ScriptedClient { _ in
             NetResponse(status: 400, body: j(["error": ["message": "quota exceeded"]]))
         }

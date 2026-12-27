@@ -220,7 +220,7 @@ On Linux, run it under a virtual display. GTK3's input path works there even tho
 - run: |
     sudo apt-get install -y xvfb
     xvfb-run -a swift-pwa drive shot artifact.png --wait "document.readyState === 'complete'"
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   with:
     name: screenshot
     path: artifact.png

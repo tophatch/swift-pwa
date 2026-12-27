@@ -374,8 +374,10 @@
             // Anything in flight died with the link. Failing it here is what
             // turns "the app hangs after the machine browns out" into a
             // `failed` event the page can show.
-            failEverythingPending(with: BLEError
-                .disconnected(error?.localizedDescription ?? "the peripheral disconnected"))
+            failEverythingPending(
+                with: BLEError
+                    .disconnected(error?.localizedDescription ?? "the peripheral disconnected")
+            )
             guard !isReleased else { return }
             emit(.state(connected: false, reason: error?.localizedDescription ?? (willRetry ? "reconnecting" : nil)))
         }

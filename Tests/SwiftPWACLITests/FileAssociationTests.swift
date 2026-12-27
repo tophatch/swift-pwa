@@ -1,12 +1,12 @@
 import Foundation
+@testable import SwiftPWACLISupport
+import SwiftPWACore
+import Testing
 #if canImport(FoundationXML)
     // On swift-corelibs Foundation (Linux / Windows) XMLParser lives in the
     // separate FoundationXML module; on Apple it's part of Foundation.
     import FoundationXML
 #endif
-@testable import SwiftPWACLISupport
-import SwiftPWACore
-import Testing
 
 @Suite("File-type association declaration")
 struct FileAssociationTests {

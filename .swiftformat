@@ -10,4 +10,4 @@
 --self remove
 --header ignore
 --exclude .build,build,Examples,Sources/SwiftPWACLISupport/Generated
---disable wrapFunctionBodies,wrapLoopBodies,blankLinesBetweenScopes
+--disable wrapFunctionBodies,wrapLoopBodies,blankLinesBetweenScopes,repeatedGuard

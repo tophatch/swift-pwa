@@ -530,9 +530,9 @@
                 // Enterprise / ad-hoc is the only first-class iOS path
                 // for swift-pwa apps that want an in-app updater (the
                 // App Store handles updates outside our control).
-                return "enterprise"
+                "enterprise"
             #else
-                return nil
+                nil
             #endif
         }
     }

@@ -90,6 +90,8 @@ of a multi-minute build that dies at `assembleDebug`. Neither needs an
 environment variable when installed in the usual place: deploy finds the SDK and
 points Gradle at it, and finds a JDK — including Homebrew's keg-only
 `openjdk@17` and Android Studio's bundled JBR — handing it over as `JAVA_HOME`.
+Gradle needs JDK 17–27; `swift-pwa doctor --target android` checks the version
+too.
 Search order: [android-setup.md § Toolchain discovery](android-setup.md#toolchain-discovery).
 
 ## Android cross-compile toolchain — now automatic

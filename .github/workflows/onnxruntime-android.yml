@@ -23,7 +23,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Vendor the Android artifact (headers + arm64-v8a .so)
         id: build
         run: |
@@ -32,7 +32,7 @@ jobs:
           echo "sha256=$(sha256sum "$asset" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
       - name: Publish to the stable onnxruntime-vendor-android release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: onnxruntime-vendor-android
           name: ONNX Runtime Android arm64-v8a libonnxruntime.so (vendored)

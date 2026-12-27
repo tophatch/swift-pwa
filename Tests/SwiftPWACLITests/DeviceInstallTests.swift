@@ -43,8 +43,10 @@ struct DeviceInstallTests {
     }
 
     private static func callCount(_ calls: URL) -> Int {
-        Int((try? String(contentsOf: calls, encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
+        Int(
+            (try? String(contentsOf: calls, encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        ) ?? 0
     }
 
     private static let app = URL(fileURLWithPath: "/tmp/Example.app")

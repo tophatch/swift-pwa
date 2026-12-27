@@ -108,4 +108,40 @@ struct GenerateCITests {
             )
         }
     }
+
+    /// The same drift, for actions: an old major runs on a Node release GitHub
+    /// retires, and an adopter's first sign of it is a failed tag push.
+    @Test("the emitted workflow uses the same action versions as our own")
+    func emittedActionsTrackOurs() async throws {
+        let root = try tmpDir()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await GenerateCI.parse(["--path", root.path]).run()
+        let emitted = try Self.actions(in: root.appendingPathComponent(".github/workflows/release.yml"))
+        #expect(!emitted.isEmpty)
+
+        // …/Tests/SwiftPWACLITests/<this>.swift → repo root.
+        let workflows = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(".github/workflows")
+        var ours: [String: Set<String>] = [:]
+        for name in ["ci.yml", "release.yml"] {
+            try ours.merge(Self.actions(in: workflows.appendingPathComponent(name))) { $0.union($1) }
+        }
+        for (action, versions) in emitted {
+            #expect(versions == ours[action], "\(action) in the generated workflow is not the version we run")
+        }
+    }
+
+    /// Every `uses: owner/action@version` in a workflow, by action.
+    private static func actions(in workflow: URL) throws -> [String: Set<String>] {
+        var found: [String: Set<String>] = [:]
+        for line in try String(contentsOf: workflow, encoding: .utf8).split(whereSeparator: \.isNewline) {
+            let step = line.trimmingCharacters(in: CharacterSet(charactersIn: " -"))
+            guard step.hasPrefix("uses: ") else { continue }
+            let reference = step.dropFirst("uses: ".count).prefix { $0 != " " }.split(separator: "@")
+            guard reference.count == 2 else { continue }
+            found[String(reference[0]), default: []].insert(String(reference[1]))
+        }
+        return found
+    }
 }

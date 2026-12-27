@@ -538,8 +538,10 @@
                 }
                 SetWindowPos(
                     hwnd, nil, 0, 0, 0, 0,
-                    UINT(SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER
-                        | SWP_NOOWNERZORDER | SWP_FRAMECHANGED)
+                    UINT(
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER
+                            | SWP_NOOWNERZORDER | SWP_FRAMECHANGED
+                    )
                 )
             }
         }

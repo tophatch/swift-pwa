@@ -101,10 +101,11 @@ struct BridgeRuntimeTests {
         defer { bridge.stop() }
 
         try webView.sendSubscribe(id: 300, command: "window.subscribe", payload: TargetOnlyArgs(id: nil))
-        // Wait for the bridge's stream subscription to be established
-        // before emitting; otherwise the events race past an empty
-        // continuation set on the MockWindow.
-        try await waitForCondition { bridge.hasActiveSubscription(id: 300) }
+        // Wait for the window itself to be observed, not just for the bridge to
+        // hold the subscription: that comes first, and events emitted in
+        // between reach nobody.
+        try await waitForCondition { win.observerCount == 1 }
+        #expect(bridge.hasActiveSubscription(id: 300))
 
         win.emit(.didFocus)
         win.emit(.didBlur)

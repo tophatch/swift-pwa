@@ -36,33 +36,37 @@ enum AndroidTemplates {
         """
     }
 
-    /// Project-level `build.gradle.kts`. Pins AGP + the Kotlin plugin. The
-    /// Kotlin version is bumped to 2.2.0 when Gemini Nano is enabled because
-    /// the `com.google.mlkit:genai-prompt` artifacts ship Kotlin 2.2.0
-    /// metadata, which a 2.0.0 compiler refuses to read ("incompatible
-    /// version of Kotlin"). Non-AI builds keep the conservative 2.0.0 pin.
-    static func rootBuildGradleKts(enableGeminiNano: Bool = false) -> String {
-        let kotlinVersion = enableGeminiNano ? "2.2.0" : "2.0.0"
-        return """
-        // Project-level Gradle config. The Android Gradle Plugin (AGP) version
-        // is pinned; bump it explicitly when rolling Android tooling forward
-        // — silent tracking-latest is exactly what makes scaffolds bit-rot.
-        plugins {
-            id("com.android.application") version "8.5.0" apply false
-            id("org.jetbrains.kotlin.android") version "\(kotlinVersion)" apply false
-        }
-        """
+    /// Project-level `build.gradle.kts`. Pins AGP, which brings its own Kotlin
+    /// compiler (2.2.10 with 9.5); applying a Kotlin plugin beside it is an
+    /// error. That version reads the metadata of every dependency below,
+    /// Gemini Nano's included.
+    static let rootBuildGradleKts: String = """
+    // Project-level Gradle config. The Android Gradle Plugin (AGP) version
+    // is pinned; bump it explicitly when rolling Android tooling forward
+    // — silent tracking-latest is exactly what makes scaffolds bit-rot.
+    plugins {
+        id("com.android.application") version "9.5.3" apply false
     }
+    """
 
     static let gradleProperties: String = """
     org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
     android.useAndroidX=true
     kotlin.code.style=official
-    # AGP 8.x requires Java 17 to build; if you see a Toolchain error,
-    # install JDK 17 and point JAVA_HOME at it before invoking gradlew.
+    # Builds on JDK 17 to 27. Android Studio's bundled one will do; point
+    # JAVA_HOME at it to run gradlew by hand.
     """
 
     // MARK: - app module
+
+    /// The target SDK for an app that doesn't set `android.target_sdk`: the
+    /// lowest Google Play takes, for a new app or an update, since 2026-08-31.
+    static let defaultTargetSdk = 36
+
+    /// The SDK the generated project compiles against. Newer than the target
+    /// because OkHttp asks for it; compiling against an SDK changes nothing
+    /// about how the app behaves, which is what the target is for.
+    static let compileSdk = 37
 
     /// Resolved release-signing config the bundler hands to the
     /// template. Holds the *absolute* keystore path so the generated
@@ -95,12 +99,11 @@ enum AndroidTemplates {
         let head = """
         plugins {
             id("com.android.application")
-            id("org.jetbrains.kotlin.android")
         }
 
         android {
             namespace = "\(packageId)"
-            compileSdk = \(targetSdk)
+            compileSdk = \(max(compileSdk, targetSdk))
 
             defaultConfig {
                 applicationId = "\(packageId)"
@@ -133,9 +136,6 @@ enum AndroidTemplates {
                 sourceCompatibility = JavaVersion.VERSION_17
                 targetCompatibility = JavaVersion.VERSION_17
             }
-            kotlinOptions {
-                jvmTarget = "17"
-            }
 
             // No `keepDebugSymbols` override — we *want* AGP's strip pass
             // to run on the app .so. Swift binaries are unusually large
@@ -155,31 +155,31 @@ enum AndroidTemplates {
         }
 
         dependencies {
-            implementation("androidx.appcompat:appcompat:1.7.0")
+            implementation("androidx.appcompat:appcompat:1.8.0")
             // WebViewAssetLoader provides the https://swift-pwa.local/
             // virtual host for asset-relative loads — the same shape
             // WebView2 has via SetVirtualHostNameToFolderMapping. Without
             // it we'd have to load via file:// which breaks fetch and
             // module imports in the page.
-            implementation("androidx.webkit:webkit:1.11.0")
+            implementation("androidx.webkit:webkit:1.18.0")
             // BiometricPrompt for the SystemBiometricAuth plugin. Pulls
             // in androidx.fragment transitively, which is also what
             // AppCompatActivity / ActivityResultLauncher require for
             // the dialog plugin's SAF launchers — explicit dep here so
             // a future appcompat change can't accidentally remove it.
-            implementation("androidx.biometric:biometric:1.1.0")
-            implementation("androidx.activity:activity-ktx:1.9.0")
+            implementation("androidx.biometric:biometric:1.4.0")
+            implementation("androidx.activity:activity-ktx:1.13.1")
             // EncryptedSharedPreferences (Keystore-backed AES) for the
             // secrets.* plugin — the secure store the SecretsPlugin RPC writes
             // to. Present unconditionally, like the net.* / biometric wiring;
             // the capability is opt-in on the Swift side (SecretsPlugin).
-            implementation("androidx.security:security-crypto:1.1.0-alpha06")
+            implementation("androidx.security:security-crypto:1.1.0")
             // OkHttp for the net.ws.* WebSocket RPC — Android's HttpURLConnection
             // (which backs net.request / net.downloadFile) has no WebSocket, and
             // java.net.http isn't on Android. Present unconditionally like the rest
             // of the net.* wiring; the capability is opt-in on the Swift side
             // (AndroidNetworkClient.openWebSocket, driven by the remote-AI tier).
-            implementation("com.squareup.okhttp3:okhttp:4.12.0")
+            implementation("com.squareup.okhttp3:okhttp:5.5.1")
         \(enableGeminiNano ? Self.geminiNanoGradleDeps : "")}
         """
         return head + signingBlockText + buildTypesOpen + releaseExtras + buildTypesTail + "\n"
@@ -350,7 +350,7 @@ enum AndroidTemplates {
                 android:supportsRtl="true"
                 android:usesCleartextTraffic="false"\(networkConfigAttr)
                 android:theme="\(themeName)"
-                tools:targetApi="34">
+                tools:targetApi="\(defaultTargetSdk)">
                 <!-- The base theme is `Theme.AppCompat.Light.NoActionBar`
                      (directly, or via `Theme.SwiftPWA` when
                      `window.background_color` is set) because `MainActivity`
@@ -700,13 +700,11 @@ enum AndroidTemplates {
             var hex: String
             var lightSystemBars: Bool
 
-            /// Relative-luminance threshold at 0.5: a light fill wants dark
-            /// system-bar icons and vice-versa.
+            /// A light fill wants dark system-bar icons and vice versa.
             init(_ rgb: RGBColor) {
                 let (r, g, b) = rgb.bytes
                 hex = String(format: "#%02X%02X%02X", r, g, b)
-                let luminance = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
-                lightSystemBars = luminance > 0.5
+                lightSystemBars = rgb.isLight
             }
         }
 
@@ -797,6 +795,19 @@ enum AndroidTemplates {
                         if (swiftPwaNightMode) "\(bg.dark.hex)" else "\(bg.light.hex)"))
             """
         }
+        // Dark bar icons on a light colour, light ones on a dark one. The stock
+        // theme is always light, and so is the space behind the bars, but its
+        // own icons are white.
+        let barIconsLine = switch background {
+        case .none:
+            "\n                root.setBackgroundColor(android.graphics.Color.WHITE)"
+                + "\n                root.setBarIcons(dark = true)"
+        case let .some(bg) where !bg.isPair:
+            "\n                root.setBarIcons(dark = \(bg.light.lightSystemBars))"
+        case let .some(bg):
+            "\n                root.setBarIcons(dark = if (swiftPwaNightMode) \(bg.dark.lightSystemBars) "
+                + "else \(bg.light.lightSystemBars))"
+        }
         return """
         package \(packageId)
 
@@ -811,6 +822,7 @@ enum AndroidTemplates {
         import androidx.appcompat.app.AppCompatActivity
         import androidx.webkit.WebViewAssetLoader
         import dev.swiftpwa.runtime.SwiftPWABridge
+        import dev.swiftpwa.runtime.SwiftPWARootView
         import dev.swiftpwa.runtime.SwiftPWAWebView
         import java.io.File
         import kotlin.concurrent.thread
@@ -926,7 +938,9 @@ enum AndroidTemplates {
                 }
 
                 webView = SwiftPWAWebView(this)\(backgroundColorLine)
-                setContentView(webView)
+                val root = SwiftPWARootView(this, window, webView)
+                root.drawBehindSystemBars()\(barIconsLine)
+                setContentView(root)
 
                 if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                     WebView.setWebContentsDebuggingEnabled(true)
@@ -952,7 +966,7 @@ enum AndroidTemplates {
                     .addPathHandler("/", WebBundlePathHandler(this, \(kotlinString(entry))))
                     .build()
 
-                bridge = SwiftPWABridge(this, webView, assetLoader)
+                bridge = SwiftPWABridge(this, root, webView, assetLoader)
                 bridge.attach()
 
                 // Back goes first to a close watcher the page holds (a
@@ -1213,7 +1227,7 @@ enum AndroidTemplates {
                 val tasks = getSystemService(android.app.ActivityManager::class.java)?.appTasks ?: return
                 val ownerTask = tasks.firstOrNull {
                     val info = it.taskInfo
-                    (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == owner.taskId
+                    info != null && (if (Build.VERSION.SDK_INT >= 29) info.taskId else info.id) == owner.taskId
                 }
                 if (ownerTask == null) {
                     android.util.Log.i("swift-pwa", "opened into a task this app doesn't own; not raising it")
@@ -1472,6 +1486,7 @@ enum AndroidTemplates {
         import android.view.View
         import android.view.ViewGroup
         import android.view.WindowInsets
+        import android.widget.FrameLayout
         import android.webkit.GeolocationPermissions
         import android.webkit.JavascriptInterface
         import android.webkit.PermissionRequest
@@ -1482,6 +1497,8 @@ enum AndroidTemplates {
         import android.webkit.WebViewClient
         import android.content.Intent
         import androidx.appcompat.app.AppCompatActivity
+        import androidx.core.graphics.Insets
+        import androidx.core.view.ViewCompat
         import androidx.core.view.WindowCompat
         import java.io.File
         import java.io.FileInputStream
@@ -1647,6 +1664,117 @@ enum AndroidTemplates {
             }
         }
 
+        /// Decides how much of the window the page gets. The window always
+        /// reaches behind the system bars — from target API 35 Android gives
+        /// an app no choice, and doing it everywhere keeps one layout across
+        /// versions — so what the page stays clear of is settled here:
+        ///
+        /// - A page with `viewport-fit=cover`, or in fullscreen, fills the
+        ///   window, and reads what covers it from `env(safe-area-inset-*)`.
+        /// - Any other page sits between the bars, and reads zeros.
+        /// - The keyboard shrinks either one, as `adjustResize` did on its own
+        ///   while Android fitted the window.
+        ///
+        /// The WebView is handed the insets less the padding, so it never
+        /// counts a bar the page is already clear of.
+        ///
+        /// It also picks the status bar's icons: dark or light for the colour
+        /// the app shows there, or for the page's own `theme-color` while the
+        /// page is what's behind them.
+        class SwiftPWARootView(
+            context: Context,
+            private val window: android.view.Window,
+            webView: WebView
+        ) : FrameLayout(context) {
+            var pageCovers = false
+                set(value) {
+                    if (field == value) return
+                    field = value
+                    updateStatusIcons()
+                    requestApplyInsets()
+                }
+            /// Whether the page's `theme-color` is a light one; null without it.
+            var pageThemeIsLight: Boolean? = null
+                set(value) {
+                    if (field == value) return
+                    field = value
+                    updateStatusIcons()
+                }
+            private var darkIcons = true
+            var immersive = false
+                set(value) {
+                    if (field == value) return
+                    field = value
+                    requestApplyInsets()
+                }
+
+            init {
+                addView(webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                    val bars = insets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                    )
+                    val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                    val padding = if (pageCovers || immersive) {
+                        Insets.of(0, 0, 0, keyboard)
+                    } else {
+                        Insets.of(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard))
+                    }
+                    setPadding(padding.left, padding.top, padding.right, padding.bottom)
+                    // Android's own tint behind the navigation bar: needed
+                    // where the page runs behind buttons, which would vanish
+                    // over a page of their colour. A gesture handle adapts by
+                    // itself, and between the bars there's only our colour.
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val buttons = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
+                        window.isNavigationBarContrastEnforced =
+                            pageCovers && maxOf(buttons.left, buttons.right, buttons.bottom) > 0
+                    } else {
+                        // Android 9 has no tint of its own, and always buttons.
+                        @Suppress("DEPRECATION")
+                        window.navigationBarColor = when {
+                            !pageCovers -> android.graphics.Color.TRANSPARENT
+                            darkIcons -> android.graphics.Color.WHITE
+                            else -> android.graphics.Color.BLACK
+                        }
+                    }
+                    insets.inset(padding)
+                }
+            }
+
+            /// The bar colours are ignored from target API 35 and needed below
+            /// it. Cutouts are included on every device: left at its default
+            /// the mode is the maker's choice, and some letterbox the window
+            /// away from a cutout instead. The page learns where the cutouts
+            /// are from the bar regions (`updateGeometry`).
+            @Suppress("DEPRECATION")
+            fun drawBehindSystemBars() {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+            }
+
+            /// For the app's own colour behind the bars. Only the status bar
+            /// leaves it for the page's: `theme-color` speaks for the top.
+            fun setBarIcons(dark: Boolean) {
+                darkIcons = dark
+                WindowInsetsControllerCompat(window, this).isAppearanceLightNavigationBars = dark
+                updateStatusIcons()
+            }
+
+            private fun updateStatusIcons() {
+                val dark = pageThemeIsLight?.takeIf { pageCovers } ?: darkIcons
+                WindowInsetsControllerCompat(window, this).isAppearanceLightStatusBars = dark
+            }
+        }
+
         /// Bridge object owned by `MainActivity`. Provides the JS<->Swift
         /// channel via `addJavascriptInterface` plus the outbound calls
         /// the Swift side makes to drive the WebView (loadUrl, evaluateJs,
@@ -1658,6 +1786,7 @@ enum AndroidTemplates {
         /// `swiftpwa_android.c` in lockstep.
         class SwiftPWABridge(
             private val activity: Activity,
+            private val root: SwiftPWARootView,
             private val webView: WebView,
             assetLoader: WebViewAssetLoader
         ) {
@@ -1706,9 +1835,6 @@ enum AndroidTemplates {
             // What `window.setFullscreen` asked for, kept apart so leaving
             // element fullscreen doesn't take the app out of its own.
             private var appFullscreen = false
-            // The layout mode the window had before going immersive, put back
-            // after.
-            private var cutoutModeBeforeImmersive: Int? = null
             // The window geometry last sent to the page (#359), as the
             // argument to bridge.js's `__setGeometry`, and the document-start
             // script that hands it to every later document.
@@ -1717,9 +1843,10 @@ enum AndroidTemplates {
 
             /// The display cutouts the page draws under, as `__setGeometry`
             /// takes them: CSS px relative to the WebView, one bounding box per
-            /// edge. Only while immersive — otherwise the page sits inside the
-            /// system bars, clear of every cutout, and keeps the `env()`
-            /// defaults. Android reports only the cutouts a device declares;
+            /// edge. Only while immersive — otherwise the status bar runs
+            /// beside every cutout, so the page's own bars go below it, which
+            /// is what the `env()` defaults say (and they are zero for a page
+            /// between the bars). Android reports only the cutouts a device declares;
             /// a camera hole it leaves out can't be avoided from here.
             private fun cutoutArgument(insets: android.view.WindowInsets): String {
                 if (!(appFullscreen || fullscreenView != null)) return "null"
@@ -1897,6 +2024,33 @@ enum AndroidTemplates {
                     )
                 }
 
+                // Whether the page declares `viewport-fit=cover`, and its
+                // `theme-color` (see AndroidViewportFit.swift). From any
+                // origin: a hosted app is the page here, and this carries
+                // nothing else. Without both APIs every page stays between
+                // the system bars.
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+                    WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                ) {
+                    WebViewCompat.addWebMessageListener(
+                        webView,
+                        "__SwiftPWA__viewport",
+                        setOf("*")
+                    ) { _, message, _, isMainFrame, _ ->
+                        if (isMainFrame) {
+                            val page = JSONObject(message.data ?: "{}")
+                            root.pageCovers = page.optBoolean("cover")
+                            root.pageThemeIsLight = if (page.isNull("light")) null else page.getBoolean("light")
+                        }
+                    }
+                    WebViewCompat.addDocumentStartJavaScript(
+                        webView,
+                        activity.assets.open("\#(AndroidViewportFit
+            .assetPath)").bufferedReader().use { it.readText() },
+                        setOf("*")
+                    )
+                }
+
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                     WebViewCompat.addDocumentStartJavaScript(
                         webView,
@@ -1910,9 +2064,8 @@ enum AndroidTemplates {
                     )
                 }
 
-                // Insets, not layout: going immersive lays the WebView out at
-                // full size before the window has the cutout mode, so the
-                // cutouts only arrive with the insets dispatched after it.
+                // Insets as well as layout: a cutout can come or go with a
+                // rotation that leaves the WebView the same size.
                 (webView as? SwiftPWAWebView)?.onInsetsDispatched = { webView.post { updateGeometry() } }
                 webView.viewTreeObserver.addOnGlobalLayoutListener { updateGeometry() }
 
@@ -2196,29 +2349,7 @@ enum AndroidTemplates {
             private fun applyImmersive() {
                 val on = appFullscreen || fullscreenView != null
                 val window = activity.window ?: return
-                // Immersive means the whole display, cutouts included, on every
-                // device: left at its default the mode is the maker's choice,
-                // and some letterbox the page away from a cutout instead. The
-                // page learns where the cutouts are from the bar regions
-                // (`updateGeometry`).
-                val attributes = window.attributes
-                val leaving = !on && cutoutModeBeforeImmersive != null
-                if (on && cutoutModeBeforeImmersive == null) {
-                    cutoutModeBeforeImmersive = attributes.layoutInDisplayCutoutMode
-                    attributes.layoutInDisplayCutoutMode = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                    } else {
-                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                    }
-                    window.attributes = attributes
-                } else if (!on) {
-                    cutoutModeBeforeImmersive?.let {
-                        attributes.layoutInDisplayCutoutMode = it
-                        window.attributes = attributes
-                    }
-                    cutoutModeBeforeImmersive = null
-                }
-                WindowCompat.setDecorFitsSystemWindows(window, !on)
+                root.immersive = on
                 val controller = WindowInsetsControllerCompat(window, window.decorView)
                 if (on) {
                     controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -2229,16 +2360,6 @@ enum AndroidTemplates {
                         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 } else {
                     controller.show(WindowInsetsCompat.Type.systemBars())
-                }
-                // Back inside the system bars the WebView is dispatched no
-                // insets at all, so Chromium keeps the cutout and bars it was
-                // last given and `env(safe-area-inset-*)` goes on reporting
-                // them (measured, WebView 157). Nothing covers the WebView
-                // now: tell it so.
-                if (leaving) {
-                    webView.post {
-                        WindowInsetsCompat.CONSUMED.toWindowInsets()?.let { webView.dispatchApplyWindowInsets(it) }
-                    }
                 }
             }
 

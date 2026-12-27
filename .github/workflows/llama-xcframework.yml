@@ -25,14 +25,14 @@ jobs:
   build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build xcframework (macOS + iOS + iOS-sim)
         run: bash Scripts/build-llama-xcframework.sh macos ios ios-sim
       - name: Compute checksum
         id: sum
         run: echo "sha256=$(swift package compute-checksum Vendor/llama/llama.xcframework.zip)" >> "$GITHUB_OUTPUT"
       - name: Publish to the stable llama-vendor release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: llama-vendor
           name: llama.cpp xcframework (vendored)
@@ -49,7 +49,7 @@ jobs:
           sed -i '' -E '/llama\.xcframework\.zip/{N;s/checksum: "[0-9a-f]{64}"/checksum: "${{ steps.sum.outputs.sha256 }}"/;}' Package.swift
           echo "::notice::Pinned CLlama checksum = ${{ steps.sum.outputs.sha256 }}"
       - name: Open PR with the pinned checksum
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: chore/pin-llama-checksum
           title: "chore(ai): pin llama xcframework checksum"

@@ -35,7 +35,7 @@ struct BuildPostbuildTests {
     }
 
     @Test("a non-zero postbuild fails the build")
-    func nonZeroFails() async throws {
+    func nonZeroFails() async {
         let root = tmpDir()
         defer { try? FileManager.default.removeItem(at: root) }
         await #expect(throws: (any Error).self) {

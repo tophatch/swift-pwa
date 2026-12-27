@@ -280,7 +280,7 @@ struct SystemFsContentURITests {
     }
 
     @Test("a resolver with no listing refuses rather than reporting an empty folder")
-    func readDirDefaultRefuses() async throws {
+    func readDirDefaultRefuses() async {
         SystemFs.setContentResolver(ListlessResolver())
         defer { SystemFs.setContentResolver(nil) }
         await #expect(throws: BridgeError.self) {
@@ -289,7 +289,7 @@ struct SystemFsContentURITests {
     }
 
     @Test("readDir on content:// with no resolver at all still refuses")
-    func readDirWithoutResolver() async throws {
+    func readDirWithoutResolver() async {
         SystemFs.setContentResolver(nil)
         await #expect(throws: BridgeError.self) {
             _ = try await SystemFs().readDir(path: "content://example/tree/root")

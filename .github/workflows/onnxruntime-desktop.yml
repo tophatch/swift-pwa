@@ -30,7 +30,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Vendor Linux x86_64 libonnxruntime.so
         id: linux
@@ -40,7 +40,7 @@ jobs:
           echo "sha256=$(sha256sum "$asset" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
       - name: Publish to onnxruntime-vendor-linux
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: onnxruntime-vendor-linux
           name: ONNX Runtime Linux x86_64 libonnxruntime.so (vendored, CPU)
@@ -55,7 +55,7 @@ jobs:
           ARCH=arm64 bash Scripts/vendor-onnxruntime-windows.sh
           ARCH=x64 bash Scripts/vendor-onnxruntime-windows.sh
       - name: Publish to onnxruntime-vendor-windows
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: onnxruntime-vendor-windows
           name: ONNX Runtime Windows x64 + arm64 onnxruntime.dll + .lib (vendored, CPU)

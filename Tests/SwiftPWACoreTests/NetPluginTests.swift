@@ -201,7 +201,7 @@ struct NetPluginTests {
     }
 
     @Test("net.download rejects an invalid url with an E_NET stream error")
-    func downloadInvalidURL() async throws {
+    func downloadInvalidURL() async {
         let app = makeApp(MockNetworkClient())
         let result = await dispatch("net.download", ["url": "", "destPath": "/tmp/x"], on: app)
         guard case let .stream(stream) = result else { Issue.record("expected a stream"); return }

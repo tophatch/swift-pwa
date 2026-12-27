@@ -332,8 +332,7 @@ struct Deploy: AsyncParsableCommand {
             throw ValidationError(
                 "no JDK found — Gradle can't assemble the APK without one. Install JDK 17 and either "
                     + "put `java` on PATH or set JAVA_HOME (macOS: `brew install openjdk@17`, which is "
-                    + "keg-only — swift-pwa finds it there; Linux: `apt install openjdk-17-jdk`). "
-                    + "Android Studio's bundled JBR counts too."
+                    + "keg-only — swift-pwa finds it there; Linux: `apt install openjdk-17-jdk`)."
             )
         }
         guard let sdk = AndroidToolchain.sdk() else {

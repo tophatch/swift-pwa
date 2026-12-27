@@ -40,12 +40,12 @@
         }
     }
 
+    @MainActor
     extension CornerRadii {
         /// A hidden, inert view over `page` that takes the window's corner
         /// radius at whichever of its corners meet the window's — the display
         /// corner on an iPhone, the window's own in an iPad window — or `nil`
         /// where UIKit has no concentric corners (before iOS 26).
-        @MainActor
         static func makeProbe(over page: UIView) -> UIView? {
             #if compiler(>=6.2)
                 if #available(iOS 26, *) {
@@ -61,7 +61,6 @@
             return nil
         }
 
-        @MainActor
         static func read(from probe: UIView) -> CornerRadii? {
             #if compiler(>=6.2)
                 if #available(iOS 26, *) {
@@ -77,6 +76,7 @@
         }
     }
 
+    @MainActor
     extension BarRegions {
         /// UIKit's bar layout regions for each of `view`'s edges, at the
         /// system's own bar extent, or `nil` where this iOS, or the SDK this
@@ -93,7 +93,6 @@
         /// Swift can't test the SDK version, so the compiler stands in for it:
         /// Swift 6.4.2 ships in Xcode 27.2, beside the iOS 27.2 SDK. An older
         /// SDK builds this as `nil`, and the page keeps its `env()` defaults.
-        @MainActor
         static func read(from view: UIView) -> BarRegions? {
             #if compiler(>=6.4.2)
                 if #available(iOS 27.2, *) {

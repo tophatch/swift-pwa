@@ -216,8 +216,10 @@ write.
   actually mute anything at `targetSdk` 34 — the six-minute run above played
   through — but "would be" is a warning about enforcement this app hasn't opted
   into yet. Holding the right focus is the plausible exemption, which makes
-  this work more load-bearing over time rather than less. **Unmeasured:** what
-  happens at a higher `targetSdk`.
+  this work more load-bearing over time rather than less. At `targetSdk` 36 it is
+  the same: 12 seconds behind the home screen played through on a Galaxy Z Fold8
+  (Android 17), with the same line in the log. **Unmeasured:** `targetSdk` 37,
+  where Android documents the stricter version.
 
 ### 2. Transport and now-playing — `navigator.mediaSession`, missing on Android
 

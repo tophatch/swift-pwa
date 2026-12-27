@@ -206,8 +206,10 @@ struct StableDiffusionReferenceVerificationTests {
     }
 
     private func report(_ label: String, _ a: [Float], _ b: [Float]) {
-        print("[SD verify] \(label): count \(a.count) vs \(b.count), "
-            + "maxAbsDiff \(maxAbsDiff(a, b)), correlation \(correlation(a, b))")
+        print(
+            "[SD verify] \(label): count \(a.count) vs \(b.count), "
+                + "maxAbsDiff \(maxAbsDiff(a, b)), correlation \(correlation(a, b))"
+        )
     }
 
     /// Write a `[1,3,H,W]` `[-1,1]` VAE tensor as a binary PPM (P6) — a

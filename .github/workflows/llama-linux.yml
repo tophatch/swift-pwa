@@ -25,7 +25,7 @@ jobs:
   build:
     runs-on: ubuntu-latest # x86_64
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install build prerequisites
         run: |
@@ -56,7 +56,7 @@ jobs:
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
 
       - name: Publish to the stable llama-vendor-linux-x86_64 release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: llama-vendor-linux-x86_64
           name: llama.cpp Linux static lib (Vulkan, vendored)
@@ -73,7 +73,7 @@ jobs:
           echo "::notice::Pinned LlamaLinuxArtifact.sha256_x86_64 = ${{ steps.build.outputs.sha256 }}"
 
       - name: Open PR with the pinned checksum
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: chore/pin-llama-linux-checksum
           title: "chore(ai): pin llama Linux libllama.a checksum"

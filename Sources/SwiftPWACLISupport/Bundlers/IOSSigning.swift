@@ -187,14 +187,14 @@ enum IOSSigning {
     /// team). Returns `nil` if nothing matches.
     static func identity(forProfileAt url: URL) async -> String? {
         guard let out = try? await Shell.capture(
-            "/usr/bin/env", ["security", "find-identity", "-v", "-p", "codesigning"], discardStderr: true
-        ),
-            let xml = try? await Shell.capture(
-                "/usr/bin/env", ["security", "cms", "-D", "-i", url.path], discardStderr: true
-            ),
-            let plist = try? PropertyListSerialization.propertyList(
-                from: Data(xml.utf8), format: nil
-            ) as? [String: Any]
+                  "/usr/bin/env", ["security", "find-identity", "-v", "-p", "codesigning"], discardStderr: true
+              ),
+              let xml = try? await Shell.capture(
+                  "/usr/bin/env", ["security", "cms", "-D", "-i", url.path], discardStderr: true
+              ),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: Data(xml.utf8), format: nil
+              ) as? [String: Any]
         else { return nil }
         return identityForProfile(plist: plist, identities: parseIdentities(out))
     }
@@ -239,10 +239,10 @@ enum IOSSigning {
                 where ["mobileprovision", "provisionprofile"].contains(entry.pathExtension)
             {
                 guard let xml = try? await Shell.capture(
-                    "/usr/bin/env", ["security", "cms", "-D", "-i", entry.path], discardStderr: true
-                ),
-                    let data = xml.data(using: .utf8),
-                    let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+                          "/usr/bin/env", ["security", "cms", "-D", "-i", entry.path], discardStderr: true
+                      ),
+                      let data = xml.data(using: .utf8),
+                      let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
                 else { continue }
                 candidates.append((entry, plist))
             }

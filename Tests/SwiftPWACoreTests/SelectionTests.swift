@@ -66,7 +66,7 @@ struct SelectionTests {
     }
 
     @Test("a backend that has to be told about a change can fail the page's call")
-    func actionsChangedFailurePropagates() async throws {
+    func actionsChangedFailurePropagates() async {
         struct Refused: Error {}
         let selection = WebViewSelection(actionsChanged: { _ in throw Refused() })
         await #expect(throws: Refused.self) {

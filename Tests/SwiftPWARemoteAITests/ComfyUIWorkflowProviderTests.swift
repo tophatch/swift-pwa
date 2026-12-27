@@ -25,8 +25,9 @@ private final class ScriptedWSClient: NetworkClient, @unchecked Sendable {
 private func j(_ object: Any) -> Data { try! JSONSerialization.data(withJSONObject: object) }
 
 /// A tiny 1×1 PNG so `.image` events carry real bytes + parseable dimensions.
-private let onePixelPNG = Data(base64Encoded:
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")!
+private let onePixelPNG = Data(
+    base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)!
 
 private let base = AIConnection(baseURL: URL(string: "http://comfy.local:8188")!)
 

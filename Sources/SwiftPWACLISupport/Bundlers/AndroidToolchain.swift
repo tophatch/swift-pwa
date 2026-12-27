@@ -34,6 +34,7 @@ enum AndroidToolchain {
     /// How Gradle should get its JDK.
     enum JavaResolution: Equatable {
         /// `$JAVA_HOME`, or a working `java` on PATH — nothing to override.
+        /// Not a claim that Gradle can run on it: see `gradleJDKMajors`.
         case ambient
         /// Nothing usable is ambient, but a JDK is installed here; point
         /// Gradle at it with `JAVA_HOME`.
@@ -166,6 +167,33 @@ enum AndroidToolchain {
         await (try? Shell.capture("java", ["-version"], timeout: 15, discardStderr: true)) != nil
     }
 
+    /// Major version of the `java` on PATH, or nil when it can't be told.
+    /// `-version`, not `--version`, which JDK 8 doesn't have.
+    static func ambientJavaMajor() async -> Int? {
+        let output = try? await Shell.capture("java", ["-version"], timeout: 15, includeStderr: true)
+        return output.flatMap(jdkMajorVersion(fromVersionOutput:))
+    }
+
+    /// Pure parse of `java -version`: `openjdk version "25.0.4.1" 2026-08-18`,
+    /// or `java version "1.8.0_402"` from a JDK 8. Not always the first line:
+    /// `JAVA_TOOL_OPTIONS` is announced above it.
+    static func jdkMajorVersion(fromVersionOutput output: String) -> Int? {
+        for line in output.split(whereSeparator: \.isNewline) {
+            guard let start = line.range(of: " version \"") else { continue }
+            return jdkMajorVersion(fromVersion: line[start.upperBound...].prefix { $0 != "\"" })
+        }
+        return nil
+    }
+
+    /// `17.0.19` → 17, `26-ea` → 26, and the old `1.8.0_402` → 8.
+    private static func jdkMajorVersion(fromVersion version: some StringProtocol) -> Int? {
+        let parts = version.split(separator: ".")
+        func number(_ index: Int) -> Int? {
+            parts.indices.contains(index) ? Int(parts[index].prefix(while: \.isNumber)) : nil
+        }
+        return number(0) == 1 ? number(1) : number(0)
+    }
+
     /// The best installed JDK, ignoring what's ambient. Ranked by
     /// `jdkPreferenceRank` rather than taken first-found, because the standard
     /// locations hold several JDKs on a typical machine and only some of them
@@ -251,29 +279,30 @@ enum AndroidToolchain {
         for line in release.split(whereSeparator: \.isNewline) {
             guard line.hasPrefix("JAVA_VERSION=") else { continue }
             let value = line.dropFirst("JAVA_VERSION=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-            let parts = value.split(separator: ".")
-            guard let first = parts.first.flatMap({ Int($0) }) else { return nil }
-            // 1.8.0_402 → 8; anything else is already the major.
-            if first == 1 { return parts.dropFirst().first.flatMap { Int($0) } }
-            return first
+            return jdkMajorVersion(fromVersion: value)
         }
         return nil
     }
 
+    /// The JDKs the generated project builds on: AGP 9.5 requires 17+, and
+    /// Gradle 9.9 runs on 27 at most. Above that Gradle stops with the JDK's
+    /// version as its entire message. Move the upper bound with the vendored
+    /// Gradle wrapper.
+    static let gradleJDKMajors = 17 ... 27
+
     /// Sort key for a JDK (lower is better), or `nil` for one that can't run
     /// the build at all.
     ///
-    /// The generated project pins AGP 8.5 / Gradle 8.10 and compiles to Java
-    /// 17. Gradle 8.10 runs on JDK 17–22 and AGP 8.5 requires 17+, so: prefer
-    /// exactly 17, then the newest in-range JDK, then — only as a last resort,
-    /// oldest first — one above the range (Gradle may still accept it, and a
-    /// real Gradle error beats us claiming no JDK exists). Below 17 is
-    /// excluded: picking one guarantees a failure with a confusing message.
+    /// The generated project compiles to Java 17, so: prefer exactly 17, then
+    /// the newest JDK in `gradleJDKMajors`, then — only as a last resort,
+    /// oldest first — one above the range, so `doctor` can name the JDK that
+    /// is too new rather than claim none exists. Below 17 is excluded: picking
+    /// one guarantees a failure with a confusing message.
     static func jdkPreferenceRank(major: Int?) -> Int? {
         guard let major else { return 3000 } // unversioned: usable, ranked last
         if major == 17 { return 0 }
-        if major < 17 { return nil }
-        if major <= 22 { return 1000 - major }
+        if major < gradleJDKMajors.lowerBound { return nil }
+        if gradleJDKMajors.contains(major) { return 1000 - major }
         return 2000 + major
     }
 

@@ -62,22 +62,28 @@
         /// weights `Examples/CritterFacts` bundles).
         public static let mobileSAM = MobileSAMModelSource(
             encoder: File(
-                url: URL(string: "https://github.com/tophatch/swift-pwa/releases/download/"
-                    + "mobilesam-vendor/mobile_sam_image_encoder.onnx")!,
+                url: URL(
+                    string: "https://github.com/tophatch/swift-pwa/releases/download/"
+                        + "mobilesam-vendor/mobile_sam_image_encoder.onnx"
+                )!,
                 sha256: "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749",
                 fileName: "mobile_sam_image_encoder.onnx",
                 sizeBytes: 28_157_093
             ),
             decoderSingle: File(
-                url: URL(string: "https://github.com/tophatch/swift-pwa/releases/download/"
-                    + "mobilesam-vendor/sam_mask_decoder_single.onnx")!,
+                url: URL(
+                    string: "https://github.com/tophatch/swift-pwa/releases/download/"
+                        + "mobilesam-vendor/sam_mask_decoder_single.onnx"
+                )!,
                 sha256: "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d",
                 fileName: "sam_mask_decoder_single.onnx",
                 sizeBytes: 16_501_323
             ),
             decoderMulti: File(
-                url: URL(string: "https://github.com/tophatch/swift-pwa/releases/download/"
-                    + "mobilesam-vendor/sam_mask_decoder_multi.onnx")!,
+                url: URL(
+                    string: "https://github.com/tophatch/swift-pwa/releases/download/"
+                        + "mobilesam-vendor/sam_mask_decoder_multi.onnx"
+                )!,
                 sha256: "8976b90a87ba50a6a72217a5ff994f7d25ce16f2229fcc1ed259e1294c622ffe",
                 fileName: "sam_mask_decoder_multi.onnx",
                 sizeBytes: 16_496_559

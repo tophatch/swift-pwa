@@ -43,9 +43,13 @@ enum ResourceBundles {
     /// with the app, but reaching them needs a path, not `Bundle.module`.
     static func reportAppBundleCaveat(_ names: [String]) {
         guard !names.isEmpty else { return }
-        print("note: staged \(names.count) SwiftPM resource bundle(s) into Contents/Resources: "
-            + names.joined(separator: ", "))
-        print("      Read those files by path — Bundle.module resolves against the .app root, which "
-            + "codesign won't seal.")
+        print(
+            "note: staged \(names.count) SwiftPM resource bundle(s) into Contents/Resources: "
+                + names.joined(separator: ", ")
+        )
+        print(
+            "      Read those files by path — Bundle.module resolves against the .app root, which "
+                + "codesign won't seal."
+        )
     }
 }

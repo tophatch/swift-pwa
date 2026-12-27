@@ -76,7 +76,7 @@ struct ImagenProviderTests {
     }
 
     @Test("a non-2xx surfaces the API error message")
-    func apiError() async throws {
+    func apiError() async {
         let client = ScriptedNetworkClient { _ in
             NetResponse(status: 400, headers: [:], body: json(["error": ["code": 400, "message": "bad prompt"]]))
         }

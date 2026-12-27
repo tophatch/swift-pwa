@@ -139,7 +139,7 @@ struct AndroidToolchainTests {
         #expect(AndroidToolchain.jdk(env: [:], probes: p)?.path == jdk17)
     }
 
-    @Test("never picks a JDK below 17 — AGP 8.5 can't run on it")
+    @Test("never picks a JDK below 17 — AGP 9.5 can't run on it")
     func jdkRejectsOld() {
         let jdk8 = "/usr/lib/jvm/java-8-openjdk-amd64"
         let p = Self.probes(
@@ -175,15 +175,30 @@ struct AndroidToolchainTests {
         #expect(AndroidToolchain.jdkMajorVersion(fromRelease: "OS_ARCH=\"aarch64\"") == nil)
     }
 
+    @Test("parses the major version from `java -version`")
+    func jdkVersionOutputParse() {
+        let parse = AndroidToolchain.jdkMajorVersion(fromVersionOutput:)
+        #expect(parse("openjdk version \"25.0.4.1\" 2026-08-18\nOpenJDK Runtime Environment (build 25.0.4.1)") == 25)
+        #expect(parse("java version \"21.0.5\" 2024-10-15 LTS\n") == 21)
+        #expect(parse("openjdk version \"26-ea\" 2026-03-17") == 26)
+        // JDK 8 has no `--version`, and Gradle can't run on it.
+        #expect(parse("openjdk version \"1.8.0_402\"\nOpenJDK Runtime Environment (build 1.8.0_402-b06)") == 8)
+        #expect(parse("Picked up JAVA_TOOL_OPTIONS: -Xmx1g\nopenjdk version \"17.0.19\" 2026-04-21") == 17)
+        #expect(parse("") == nil)
+        #expect(parse("java") == nil)
+    }
+
     @Test("ranks JDKs: 17 best, in-range newest next, above-range last, below-range unusable")
     func jdkRanking() throws {
         let rank = AndroidToolchain.jdkPreferenceRank
         #expect(rank(17) == 0)
         #expect(rank(11) == nil)
         #expect(try #require(rank(21)) < #require(rank(18)))
-        #expect(try #require(rank(22)) < #require(rank(23)))
-        #expect(try #require(rank(23)) < #require(rank(25)))
-        #expect(try #require(rank(nil)) > #require(rank(25)))
+        // 27 is the newest Gradle 9.9 runs on; 28 is out of range.
+        #expect(try #require(rank(27)) < #require(rank(18)))
+        #expect(try #require(rank(18)) < #require(rank(28)))
+        #expect(try #require(rank(28)) < #require(rank(29)))
+        #expect(try #require(rank(nil)) > #require(rank(29)))
     }
 
     // MARK: - Gradle environment

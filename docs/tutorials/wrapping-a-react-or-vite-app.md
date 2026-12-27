@@ -100,7 +100,7 @@ swift-pwa build                # runs `npm run build`, then bundles for your OS
 
 > **CI note:** the release workflow `swift-pwa init` generates installs the *Swift* toolchains, not Node. Since `build.prebuild` runs on every build, add a Node setup step before the build step in each job of `.github/workflows/release.yml`:
 > ```yaml
-> - uses: actions/setup-node@v4
+> - uses: actions/setup-node@v7
 >   with: { node-version: 20 }
 > - run: npm ci
 > ```

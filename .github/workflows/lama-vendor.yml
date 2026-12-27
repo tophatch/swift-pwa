@@ -25,7 +25,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Vendor big-lama.onnx
         id: vendor
@@ -37,7 +37,7 @@ jobs:
           echo "size=$(wc -c < "$asset" | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
 
       - name: Publish to lama-vendor
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: lama-vendor
           name: LaMa inpainting ONNX (big-lama fp32, vendored)

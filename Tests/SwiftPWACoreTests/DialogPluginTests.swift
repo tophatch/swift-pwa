@@ -340,7 +340,7 @@ struct DialogBookmarkTests {
     }
 
     @Test("the default backend refuses a token from a platform whose grants it can't honour")
-    func pathDefaultRejectsForeignToken() async throws {
+    func pathDefaultRejectsForeignToken() async {
         let dialog = PathOnlyDialog()
         await #expect(throws: BridgeError.self) {
             try await dialog.resolveBookmark(DialogBookmark.token(bookmarkData: Data([1, 2, 3])))

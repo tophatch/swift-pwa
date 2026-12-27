@@ -44,6 +44,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   like a mouse's. Per-platform
   detail is in [docs/javascript-api.md](docs/javascript-api.md#selection--your-items-in-the-system-selection-menu-and-when-a-selection-gesture-ends).
 
+- **Android follows `viewport-fit=cover`, as iOS does.** A page with it in its
+  viewport meta now fills the window behind the status and navigation bars and
+  reads them from `env(safe-area-inset-*)`. A page without it sits between the
+  bars, which show `window.background_color` or white. The tag did nothing on
+  Android before: every page sat between the bars, including the one `init`
+  writes, whose CSS has always allowed for the insets. **An app whose page has
+  the tag changes on Android**, so check that its headers and footers use
+  `env()`, and give it a `<meta name="theme-color">` if it is dark at the top.
+  The status bar's icons go by that colour while the page is behind them, and by
+  `window.background_color` otherwise. Dark or light is now whichever contrasts
+  more with the colour, for both, so some mid-tones change: a `#1e88e5` blue gets
+  dark icons (5.7:1) where it had light ones (3.7:1). From target API 35 Android
+  draws every app behind the bars, so the choice was between this and padding
+  every page. The layout is the same on every Android version and target. The
+  keyboard still shrinks the page. Measured on a Galaxy Z Fold8 with
+  `Scripts/verify-android-viewport-fit.sh`. Detail:
+  [docs/android-setup.md](docs/android-setup.md#the-system-bars-and-viewport-fit).
 - **Picture in picture on macOS, opt-in with `macos.picture_in_picture`**
   (#348). A page's `<video>` reported picture in picture as unsupported on
   the Mac: `document.pictureInPictureEnabled` said `true`, but
@@ -143,6 +160,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checks a posture on an iOS device. Detail:
   [docs/javascript-api.md](docs/javascript-api.md#bar-regions--where-your-own-bars-can-sit-beside-system-ui).
 
+### Changed
+
+- **Android apps target API 36, which Google Play has required since
+  2026-08-31.** The default was 34, so an app built with it couldn't be
+  published or updated. `init` writes the number into `pwa.json`, so an existing
+  project has to change `android.target_sdk` itself; the build now says so. What
+  the higher target changes is listed in
+  [docs/android-setup.md](docs/android-setup.md#5-configuration).
+- **The generated Android project moves to AGP 9.5, Gradle 9.9 and current
+  libraries** (from AGP 8.5, Gradle 8.10 and Kotlin 2.0): appcompat 1.8.0,
+  webkit 1.18.0, biometric 1.4.0, activity 1.13.1, security-crypto 1.1.0 and
+  OkHttp 5.5.1. It builds on JDK 17 to 27, so Android Studio's bundled JDK is
+  enough again. Kotlin now comes with AGP, and Gemini Nano no longer needs a
+  different version of it. Opening the project takes an Android Studio that
+  supports AGP 9.5. A secret stored by a build with the old security-crypto
+  reads back after updating (checked on a Galaxy Z Fold8).
+
 ### Fixed
 
 - **Android: `env(safe-area-inset-top)` no longer keeps the cutout after
@@ -185,6 +219,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     one-minute threshold without being touched.
   - **Exit codes:** a command that fails on its own keeps its own.
 
+- **Generated release workflows run on current GitHub Actions.** The workflow
+  `swift-pwa init` writes used `actions/checkout@v5` and
+  `softprops/action-gh-release@v2`, the second of which runs on Node 20, which
+  GitHub is retiring. Both move to their current majors, here and in our own
+  workflows. `compnerd/gha-setup-swift` was on `@main`, so whatever landed there
+  next ran in every adopter's release job; it is now pinned to the commit our CI
+  passes with. A test keeps the generated copy on the versions we run. An
+  existing project picks this up with `swift-pwa generate-ci --force`.
+- **CI: two causes of random macOS test failures.** They account for all four
+  recent failures of that job on `main`. Three auth tests gave up after 3 s
+  waiting for the browser to be opened, on a runner whose three cores run the
+  whole suite at once; those tests took 7 to 14 s there. The wait is now 20 s and
+  returns as soon as the browser opens. The fourth was a race in a bridge test:
+  it emitted window events once the bridge held the subscription, which is
+  before the window is observed, so on a slow machine they reached nobody. It
+  now waits for the observer.
+- **`doctor --target android` flags a JDK that Gradle can't run on.** It asked
+  only whether a JDK was there. Android Studio had moved its bundled one to 25
+  while the generated project's Gradle ran on 23 at most, so a machine with
+  Android Studio and no other JDK passed every check, and then each build
+  stopped with `What went wrong: 25.0.4.1` and nothing else. The check now
+  reads the version of the JDK Gradle will use. That also covers an unsupported
+  `java` on `PATH` or `JAVA_HOME` hiding a suitable JDK installed elsewhere,
+  where it used to name the suitable one.
 - **Android: `navigator.onLine` follows the network** (#345). The generated
   manifest declared `INTERNET` but not `ACCESS_NETWORK_STATE`, and without it
   the WebView never tracks connectivity: `navigator.onLine` stayed `true` and

@@ -31,7 +31,7 @@ struct BuildPrebuildTests {
     }
 
     @Test("a non-zero prebuild aborts the build")
-    func nonZeroAborts() async throws {
+    func nonZeroAborts() async {
         let root = tmpDir()
         defer { try? FileManager.default.removeItem(at: root) }
         await #expect(throws: (any Error).self) {

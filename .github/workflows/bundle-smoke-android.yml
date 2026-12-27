@@ -29,7 +29,7 @@ jobs:
       # it's built and checked too, just not launched.
       EMULATOR_IMAGE: "system-images;android-34;google_apis;x86_64"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift
         # The tarball directly, for the reasons in ci.yml's next-toolchain-linux
         # job: setup-swift doesn't have 6.4, and swiftly 404s on x.y.0.
@@ -57,7 +57,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           grep Pkg.Revision "$ANDROID_NDK_LATEST_HOME/source.properties"
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"

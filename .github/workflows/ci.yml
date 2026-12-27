@@ -19,7 +19,7 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: swift --version
       - name: Build
         run: swift build -v
@@ -37,7 +37,7 @@ jobs:
   ios-build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Show available iOS Simulator destinations
         run: xcodebuild -showsdks
       - name: Compile SwiftPWAWebKit for iOS Simulator
@@ -88,7 +88,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build the CLI
         run: swift build --product swift-pwa
       - name: Scaffold an app against this checkout
@@ -234,7 +234,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift
         uses: swift-actions/setup-swift@v2
         with:
@@ -387,13 +387,13 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up MSVC environment (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
       - name: Install Swift 6.4
-        uses: compnerd/gha-setup-swift@main
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           # The patch component is required: see next-toolchain-windows.
           swift-version: swift-6.4.0-release
@@ -432,7 +432,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build the CLI
         run: swift build --product swift-pwa
       - name: Scaffold an app against this checkout
@@ -489,7 +489,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install GTK, WebKitGTK and Xvfb
         run: |
           sudo apt-get update
@@ -532,7 +532,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install GTK, WebKitGTK, Xvfb and the desktop-entry tooling
         run: |
           sudo apt-get update
@@ -702,7 +702,7 @@ jobs:
       # job's two inputs below.
       SWIFT_RELEASE: "6.4.0"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install GTK3 + WebKitGTK 4.1 + the toolchain's own runtime deps
         run: |
           sudo apt-get update
@@ -812,13 +812,13 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up MSVC environment (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
       - name: Install the Swift release under test
-        uses: compnerd/gha-setup-swift@main
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           # Keep the patch component. The compiler banner prints
           # `swift-6.4-RELEASE`, but the download path this action builds is
@@ -916,11 +916,11 @@ jobs:
     # mirroring the Foundation Models e2e).
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: swift --version
       - name: Cache prebuilt llama xcframework
         id: llama-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: Vendor/llama
           # Keyed on the build script, which pins the llama.cpp commit — bump
@@ -944,7 +944,7 @@ jobs:
     # API tests run here; the model-dependent e2e tests skip (no GGUF in CI).
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift 6.0
         uses: swift-actions/setup-swift@v2
         with:
@@ -979,7 +979,7 @@ jobs:
           tar -C "$HOME/vulkan-sdk" -xf /tmp/vulkan_sdk.tar.xz
       - name: Cache prebuilt libllama.a (Linux/Vulkan)
         id: llama-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: Vendor/llama-linux
           # Keyed on the build script, which pins the llama.cpp commit — bump
@@ -1022,13 +1022,13 @@ jobs:
     # build script + Package.swift arm64 paths are exercised on-device meanwhile.
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up MSVC environment (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
       - name: Set up Swift for Windows
-        uses: compnerd/gha-setup-swift@main
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           swift-version: swift-6.3.1-release
           swift-build: 6.3.1-RELEASE
@@ -1053,7 +1053,7 @@ jobs:
           "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Cache prebuilt llama.lib (Windows/Vulkan)
         id: llama-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: Vendor/llama-windows
           # Keyed on the build script, which pins the llama.cpp commit.
@@ -1094,7 +1094,7 @@ jobs:
   linux-gtk3:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift 6.0
         uses: swift-actions/setup-swift@v2
         with:
@@ -1155,7 +1155,7 @@ jobs:
     env:
       SWIFT_PWA_GTK4: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift 6.0
         uses: swift-actions/setup-swift@v2
         with:
@@ -1215,13 +1215,13 @@ jobs:
     # only mutates the current shell, which doesn't carry between
     # `run:` blocks.
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up MSVC environment (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
       - name: Set up Swift for Windows
-        uses: compnerd/gha-setup-swift@main
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           # Floor: Swift 6.0.x trips a `ucrt -> _Builtin_intrinsics -> ucrt`
           # cyclic-module-import error against the Windows SDK on the runner
@@ -1352,7 +1352,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: macos
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Swift toolchain runtime deps
         # `ubuntu-24.04` images don't preinstall libcurl4-openssl-dev,
         # and swiftly's post-install dependency check exits non-zero
@@ -1380,7 +1380,7 @@ jobs:
         # found" warning under AGP 8.5; AGP 8.7+ relaxes the
         # constraint, but we pin AGP 8.5 in the scaffold so the
         # workflow follows that pin).
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -1452,7 +1452,7 @@ jobs:
   lint:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Pin swiftformat to a specific release rather than `brew install
       # swiftformat` (which tracks latest) so the lint is reproducible: an
       # unpinned upgrade that adds/enables a new default rule (e.g.

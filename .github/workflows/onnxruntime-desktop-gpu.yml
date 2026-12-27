@@ -33,12 +33,12 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Vendor Linux x86_64 CUDA libs
         run: bash Scripts/vendor-onnxruntime-linux-gpu.sh
       - name: Publish to onnxruntime-vendor-linux-gpu
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: onnxruntime-vendor-linux-gpu
           name: ONNX Runtime Linux x86_64 CUDA 12 libs (vendored, GPU)
@@ -51,7 +51,7 @@ jobs:
       - name: Vendor Windows x64 DirectML libs
         run: bash Scripts/vendor-onnxruntime-windows-directml.sh
       - name: Publish to onnxruntime-vendor-windows-directml
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: onnxruntime-vendor-windows-directml
           name: ONNX Runtime Windows x64 DirectML libs (vendored, GPU)

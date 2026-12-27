@@ -20,6 +20,19 @@ swiftformat .                                  # apply it
 - **Run the CLI target too, not just Core.** `swift test --filter SwiftPWACoreTests`
   and `SwiftPWAWebKitTests` miss `SwiftPWACLITests`, which holds drift guards for
   the generated files below. When in doubt, run the whole `swift test`.
+- **`swift test` already runs tests in parallel; don't add workers.** swift-testing
+  runs a target's tests across every core. Measured on an 18-core Mac: 9.6 s as
+  is, 9.3 s with `--parallel`, 7.6 s with a process per target, which needs
+  `--ignore-lock` and has the processes racing over `.build`. Capping the width
+  (`SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3`) hangs the Core target. On
+  a hosted runner the cost is the reverse: the whole suite shares three cores, so
+  a test can wait seconds to be scheduled. Give a wait nothing asserts on a
+  deadline of 20 s, not 3.
+- **Use the swiftformat version CI pins** (`SWIFTFORMAT_VERSION` in `ci.yml`), not
+  Homebrew's, which moves ahead of it. Bump the pin together with a
+  `swiftformat .`, and look at which new default rules it brings:
+  `repeatedGuard` is off because it merges separate early exits, and the comment
+  explaining each, into one condition.
 - **Linux:** `SwiftPWACore` + `swift-pwa-cli` are the only targets CI gates on
   Linux; a full `SwiftPWAGTK` build needs `libgtk-3-dev` + `libwebkit2gtk-4.1-dev`
   (see [linux-setup.md](linux-setup.md)). GTK integration tests are opt-in:

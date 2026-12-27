@@ -667,7 +667,7 @@ enum Templates {
         # If your pwa.json sets `build.prebuild` (a codegen / asset step that
         # produces part of web/), each `swift-pwa build` below runs it
         # automatically — so add a toolchain-setup step (e.g.
-        # `- uses: actions/setup-node@v4`) before the build step in any job
+        # `- uses: actions/setup-node@v7`) before the build step in any job
         # whose prebuild needs it, or the build will abort.
         name: Release
         on:
@@ -684,7 +684,7 @@ enum Templates {
           macos:
             runs-on: macos-15
             steps:
-              - uses: actions/checkout@v5
+              - uses: actions/checkout@v7
               - name: Install the swift-pwa CLI
                 run: |
                   curl -fsSL "\(cliBase)/$SWIFT_PWA_CLI_VERSION/swift-pwa-macos-arm64" -o /usr/local/bin/swift-pwa
@@ -704,7 +704,7 @@ enum Templates {
           linux:
             runs-on: ubuntu-24.04
             steps:
-              - uses: actions/checkout@v5
+              - uses: actions/checkout@v7
               - uses: swift-actions/setup-swift@v2
                 with:
                   # 6.2 is a floor, not a preference: under 6.0.x the GTK4
@@ -739,13 +739,13 @@ enum Templates {
           windows:
             runs-on: windows-2022
             steps:
-              - uses: actions/checkout@v5
+              - uses: actions/checkout@v7
               - name: Set up MSVC (x64)
                 uses: ilammy/msvc-dev-cmd@v1
                 with:
                   arch: x64
               - name: Set up Swift for Windows
-                uses: compnerd/gha-setup-swift@main
+                uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
                 with:
                   # 6.3.1, not 6.1.2: Foundation's file writing is broken on
                   # Windows in 6.1.2, and it breaks the built app rather than
@@ -807,7 +807,7 @@ enum Templates {
                 with:
                   path: dist
               - name: Publish the GitHub Release
-                uses: softprops/action-gh-release@v2
+                uses: softprops/action-gh-release@v3
                 with:
                   files: dist/**/*
                   generate_release_notes: true

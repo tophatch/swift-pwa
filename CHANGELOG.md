@@ -185,6 +185,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     one-minute threshold without being touched.
   - **Exit codes:** a command that fails on its own keeps its own.
 
+- **Generated release workflows run on current GitHub Actions.** The workflow
+  `swift-pwa init` writes used `actions/checkout@v5` and
+  `softprops/action-gh-release@v2`, the second of which runs on Node 20, which
+  GitHub is retiring. Both move to their current majors, here and in our own
+  workflows. `compnerd/gha-setup-swift` was on `@main`, so whatever landed there
+  next ran in every adopter's release job; it is now pinned to the commit our CI
+  passes with. A test keeps the generated copy on the versions we run. An
+  existing project picks this up with `swift-pwa generate-ci --force`.
+- **CI: two causes of random macOS test failures.** They account for all four
+  recent failures of that job on `main`. Three auth tests gave up after 3 s
+  waiting for the browser to be opened, on a runner whose three cores run the
+  whole suite at once; those tests took 7 to 14 s there. The wait is now 20 s and
+  returns as soon as the browser opens. The fourth was a race in a bridge test:
+  it emitted window events once the bridge held the subscription, which is
+  before the window is observed, so on a slow machine they reached nobody. It
+  now waits for the observer.
 - **`doctor --target android` flags a JDK that Gradle can't run on.** It asked
   only whether a JDK was there, and Android Studio now bundles JDK 25, while
   the generated project's Gradle 8.10 runs on 23 at most. So a machine with

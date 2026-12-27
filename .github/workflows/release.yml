@@ -26,7 +26,7 @@ jobs:
             artifact: swift-pwa-linux-x86_64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Setup Swift (Linux only)
         if: runner.os == 'Linux'
         uses: swift-actions/setup-swift@v2
@@ -131,13 +131,13 @@ jobs:
     # build for the CLI link step to succeed.)
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up MSVC environment (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
       - name: Set up Swift for Windows
-        uses: compnerd/gha-setup-swift@main
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           # 6.3.1, NOT the 6.1.2 the CI jobs pin. Foundation's file writing is
           # broken on Windows in 6.1.2, and it broke the *shipped* CLI rather
@@ -253,12 +253,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: dist
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/**/*
           generate_release_notes: true

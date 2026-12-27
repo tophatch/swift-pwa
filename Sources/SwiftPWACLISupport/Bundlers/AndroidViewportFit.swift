@@ -1,5 +1,7 @@
 /// Tells the Android host whether the page declares `viewport-fit=cover`, so
-/// the page gets the whole window or stays between the system bars, as on iOS.
+/// the page gets the whole window or stays between the system bars, as on iOS,
+/// and whether its `theme-color` is light, so the status bar's icons can be read
+/// over a page that has the whole window.
 ///
 /// A WebView doesn't act on `viewport-fit` or report it: it lays the page out in
 /// whatever size its app gives it. From target API 35 Android draws every app
@@ -18,14 +20,33 @@ enum AndroidViewportFit {
     (() => {
       if (window.top !== window || !window.__SwiftPWA__viewport) return;
       let reported = null;
+      // Drawn, so any CSS colour works, over white in case it's see-through.
+      // The host picks icons for the app's own colour by the same measure.
+      const isLight = (color) => {
+        const context = new OffscreenCanvas(1, 1).getContext('2d');
+        for (const fill of ['white', color]) {
+          context.fillStyle = fill;
+          context.fillRect(0, 0, 1, 1);
+        }
+        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 127.5;
+      };
+      // The first one that applies, unlike viewport.
+      const themeColor = () => [...document.querySelectorAll('meta[name="theme-color" i]')]
+        .find((meta) => (!meta.media || matchMedia(meta.media).matches) && CSS.supports('color', meta.content))
+        ?.content;
       const report = (parsed) => {
         // With several, the last one applies.
         const meta = [...document.querySelectorAll('meta[name="viewport" i]')].pop();
         if (!meta && !parsed) return;
-        const fit = /(^|[\s,;])viewport-fit\s*=\s*cover($|[\s,;])/i.test(meta?.content ?? '') ? 'cover' : 'auto';
-        if (fit === reported) return;
-        reported = fit;
-        window.__SwiftPWA__viewport.postMessage(fit);
+        const color = themeColor();
+        const page = JSON.stringify({
+          cover: /(^|[\s,;])viewport-fit\s*=\s*cover($|[\s,;])/i.test(meta?.content ?? ''),
+          light: color === undefined ? null : isLight(color),
+        });
+        if (page === reported) return;
+        reported = page;
+        window.__SwiftPWA__viewport.postMessage(page);
       };
       // Only the head is watched in depth: a busy page changes its body far too
       // often to look through each time.
@@ -38,12 +59,15 @@ enum AndroidViewportFit {
         if (!document.head || document.head === watched) return;
         watched = document.head;
         changes.observe(watched, {
-          childList: true, subtree: true, attributes: true, attributeFilter: ['content', 'name'],
+          childList: true, subtree: true, attributes: true, attributeFilter: ['content', 'media', 'name'],
         });
       };
       changes.observe(document, { childList: true });
       if (document.documentElement) changes.observe(document.documentElement, { childList: true });
       watch();
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        report(document.readyState !== 'loading');
+      });
       addEventListener('DOMContentLoaded', () => {
         changes.observe(document.documentElement, { childList: true });
         watch();

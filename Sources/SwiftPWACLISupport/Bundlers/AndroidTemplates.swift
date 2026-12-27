@@ -700,13 +700,11 @@ enum AndroidTemplates {
             var hex: String
             var lightSystemBars: Bool
 
-            /// Relative-luminance threshold at 0.5: a light fill wants dark
-            /// system-bar icons and vice-versa.
+            /// A light fill wants dark system-bar icons and vice versa.
             init(_ rgb: RGBColor) {
                 let (r, g, b) = rgb.bytes
                 hex = String(format: "#%02X%02X%02X", r, g, b)
-                let luminance = 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue
-                lightSystemBars = luminance > 0.5
+                lightSystemBars = rgb.isLight
             }
         }
 
@@ -797,13 +795,19 @@ enum AndroidTemplates {
                         if (swiftPwaNightMode) "\(bg.dark.hex)" else "\(bg.light.hex)"))
             """
         }
-        // The stock theme is always light, and so is the space behind the bars:
-        // their icons have to be dark. A configured colour brings a theme that
-        // says which they are, per mode.
-        let barIconsLine = background == nil
-            ? "\n                root.setBackgroundColor(android.graphics.Color.WHITE)"
-            + "\n                root.darkBarIcons()"
-            : ""
+        // Dark bar icons on a light colour, light ones on a dark one. The stock
+        // theme is always light, and so is the space behind the bars, but its
+        // own icons are white.
+        let barIconsLine = switch background {
+        case .none:
+            "\n                root.setBackgroundColor(android.graphics.Color.WHITE)"
+                + "\n                root.setBarIcons(dark = true)"
+        case let .some(bg) where !bg.isPair:
+            "\n                root.setBarIcons(dark = \(bg.light.lightSystemBars))"
+        case let .some(bg):
+            "\n                root.setBarIcons(dark = if (swiftPwaNightMode) \(bg.dark.lightSystemBars) "
+                + "else \(bg.light.lightSystemBars))"
+        }
         return """
         package \(packageId)
 
@@ -1673,6 +1677,10 @@ enum AndroidTemplates {
         ///
         /// The WebView is handed the insets less the padding, so it never
         /// counts a bar the page is already clear of.
+        ///
+        /// It also picks the status bar's icons: dark or light for the colour
+        /// the app shows there, or for the page's own `theme-color` while the
+        /// page is what's behind them.
         class SwiftPWARootView(
             context: Context,
             private val window: android.view.Window,
@@ -1682,8 +1690,17 @@ enum AndroidTemplates {
                 set(value) {
                     if (field == value) return
                     field = value
+                    updateStatusIcons()
                     requestApplyInsets()
                 }
+            /// Whether the page's `theme-color` is a light one; null without it.
+            var pageThemeIsLight: Boolean? = null
+                set(value) {
+                    if (field == value) return
+                    field = value
+                    updateStatusIcons()
+                }
+            private var darkIcons = true
             var immersive = false
                 set(value) {
                     if (field == value) return
@@ -1736,10 +1753,17 @@ enum AndroidTemplates {
                 }
             }
 
-            fun darkBarIcons() {
-                val controller = WindowInsetsControllerCompat(window, this)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
+            /// For the app's own colour behind the bars. Only the status bar
+            /// leaves it for the page's: `theme-color` speaks for the top.
+            fun setBarIcons(dark: Boolean) {
+                darkIcons = dark
+                WindowInsetsControllerCompat(window, this).isAppearanceLightNavigationBars = dark
+                updateStatusIcons()
+            }
+
+            private fun updateStatusIcons() {
+                val dark = pageThemeIsLight?.takeIf { pageCovers } ?: darkIcons
+                WindowInsetsControllerCompat(window, this).isAppearanceLightStatusBars = dark
             }
         }
 
@@ -1992,9 +2016,9 @@ enum AndroidTemplates {
                     )
                 }
 
-                // Whether the page declares `viewport-fit=cover` (see
-                // AndroidViewportFit.swift). Without both APIs every page
-                // stays between the system bars.
+                // Whether the page declares `viewport-fit=cover`, and its
+                // `theme-color` (see AndroidViewportFit.swift). Without both
+                // APIs every page stays between the system bars.
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
                     WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                 ) {
@@ -2003,7 +2027,11 @@ enum AndroidTemplates {
                         "__SwiftPWA__viewport",
                         setOf("https://swift-pwa.local")
                     ) { _, message, _, isMainFrame, _ ->
-                        if (isMainFrame) root.pageCovers = message.data == "cover"
+                        if (isMainFrame) {
+                            val page = JSONObject(message.data ?: "{}")
+                            root.pageCovers = page.optBoolean("cover")
+                            root.pageThemeIsLight = if (page.isNull("light")) null else page.getBoolean("light")
+                        }
                     }
                     WebViewCompat.addDocumentStartJavaScript(
                         webView,

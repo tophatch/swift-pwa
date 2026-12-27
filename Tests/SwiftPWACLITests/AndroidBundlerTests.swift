@@ -157,7 +157,9 @@ struct AndroidBundlerUnitTests {
         #expect(bridge.contains("if (pageCovers || immersive) {"))
         #expect(bridge.contains("insets.inset(padding)"))
         #expect(bridge.contains("root.immersive = on"))
-        #expect(bridge.contains("if (isMainFrame) root.pageCovers = message.data == \"cover\""))
+        #expect(bridge.contains("root.pageCovers = page.optBoolean(\"cover\")"))
+        // `theme-color` counts only where the page is behind the icons.
+        #expect(bridge.contains("pageThemeIsLight?.takeIf { pageCovers } ?: darkIcons"))
         #expect(bridge.contains("activity.assets.open(\"swift_pwa/viewport-fit.js\")"))
         #expect(AndroidViewportFit.script.contains("window.top !== window || !window.__SwiftPWA__viewport"))
 
@@ -165,12 +167,17 @@ struct AndroidBundlerUnitTests {
         #expect(activity.contains("root.drawBehindSystemBars()"))
         #expect(activity.contains("setContentView(root)"))
         // White behind the bars with the stock theme, whose icons are white.
-        #expect(activity.contains("root.darkBarIcons()"))
+        #expect(activity.contains("root.setBarIcons(dark = true)"))
         let coloured = AndroidTemplates.mainActivityKt(
             packageId: "com.example.hi", soBaseName: "Hi",
             background: AndroidTemplates.WindowBackground(.single("#101010"))
         )
-        #expect(!coloured.contains("root.darkBarIcons()"))
+        #expect(coloured.contains("root.setBarIcons(dark = false)"))
+        let pair = AndroidTemplates.mainActivityKt(
+            packageId: "com.example.hi", soBaseName: "Hi",
+            background: AndroidTemplates.WindowBackground(.dayNight(light: "#F4F4F2", dark: "#0C0D0E"))
+        )
+        #expect(pair.contains("root.setBarIcons(dark = if (swiftPwaNightMode) false else true)"))
 
         // On Android 9–11 Chromium feeds env(safe-area-inset-*) from its own
         // OnApplyWindowInsetsListener; setting one on the WebView replaces it.

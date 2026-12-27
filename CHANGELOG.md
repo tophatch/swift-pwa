@@ -51,8 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Android before: every page sat between the bars, including the one `init`
   writes, whose CSS has always allowed for the insets. **An app whose page has
   the tag changes on Android**, so check that its headers and footers use
-  `env()`, and set a dark `window.background_color` if the page is dark at the
-  top, which is what makes the bar icons light. From target API 35 Android
+  `env()`, and give it a `<meta name="theme-color">` if it is dark at the top.
+  The status bar's icons go by that colour while the page is behind them, and by
+  `window.background_color` otherwise. From target API 35 Android
   draws every app behind the bars, so the choice was between this and padding
   every page. The layout is the same on every Android version and target. The
   keyboard still shrinks the page. Measured on a Galaxy Z Fold8 with

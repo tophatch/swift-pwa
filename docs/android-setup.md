@@ -1010,10 +1010,20 @@ the insets that are left. The page is first laid out between the bars, so one
 that covers gets a `resize` while it loads. Both parts need WebView 85 or later;
 on an older one every page stays between the bars.
 
-**The bar icons follow `window.background_color`**: light on a dark colour, dark
-on a light one or when it isn't set. They don't follow the page, so an app whose
-page covers the window with a dark header needs a dark `background_color`, or
-its clock and battery are hard to read.
+**The bar icons follow what's behind them.** For a page that covers the window
+that is the page, so give it the standard tag with the colour at its top, and the
+clock and battery come out light on a dark one and dark on a light one:
+
+```html
+<meta name="theme-color" content="#1e3a8a">
+```
+
+It can take a `media` for light and dark mode, as on the web, and can change
+while the page is open. Without it, and for a page between the bars, the icons
+go by `window.background_color`: light on a dark colour, dark on a light one or
+when it isn't set. The navigation bar always goes by `background_color`. iOS
+needs none of this: it matches the icons to the page by itself (seen on iOS
+27.2).
 
 Check a device with
 `Scripts/verify-android-viewport-fit.sh -s <serial>`, which builds an app with a

@@ -16,6 +16,9 @@
 #   iframe       a covering document in an iframe doesn't count.
 #   fullscreen   both read the same after window.setFullscreen on and off.
 #   keyboard     the keyboard shrinks both, and closing it gives the space back.
+#   icons        the status bar's icons follow a covering page's theme-color,
+#                and the app's own colour for any other page. Read from the
+#                window's appearance in `dumpsys window`.
 #
 # Usage:
 #   Scripts/verify-android-viewport-fit.sh -s <adb-serial> [--abi arm64-v8a]
@@ -73,7 +76,7 @@ adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 sleep 2
 
 SERIAL="$SERIAL" PKG="$PKG" REPO="$REPO" python3 - <<'PY'
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 
 serial, pkg, repo = os.environ["SERIAL"], os.environ["PKG"], os.environ["REPO"]
 results = []
@@ -159,5 +162,44 @@ keyboard("plain", plain)
 cover = go("cover.html")
 fullscreen("cover", cover)
 keyboard("cover", cover)
+
+def dark_icons():
+    # Our window's block, up to the next one's.
+    dump = subprocess.run(["adb", "shell", "dumpsys", "window", "windows"], capture_output=True, text=True).stdout
+    block = dump.split(f"{pkg}/{pkg}.MainActivity}}:", 1)
+    if len(block) < 2:
+        sys.exit("the app's window isn't in `dumpsys window`")
+    appearance = re.search(r"apr=(.+)", block[1].split("Window #", 1)[0])
+    if not appearance:
+        return False  # printed only when something in it is set
+    # Names on some builds, a hex mask on others: WindowInsetsController's
+    # APPEARANCE_LIGHT_STATUS_BARS is 0x8.
+    value = appearance.group(1).strip()
+    return bool(int(value, 16) & 0x8) if re.fullmatch("[0-9a-f]+", value) else "LIGHT_STATUS_BARS" in value
+
+def theme(*metas):
+    tags = "".join(f'<meta name="theme-color" content="{c}"{m}>' for c, m in metas)
+    js("document.querySelectorAll('meta[name=theme-color]').forEach(m => m.remove());"
+       f" document.head.insertAdjacentHTML('beforeend', '{tags}'); 1")
+    time.sleep(0.6)
+    return dark_icons()
+
+# The app sets no colour, so its own icons are dark.
+icons = [
+    ("none", theme(), True),
+    ("dark", theme(("#1e3a8a", "")), False),
+    ("light", theme(("#fde68a", "")), True),
+    ("dark, as oklch", theme(("oklch(0.3 0.1 260)", "")), False),
+    ("invalid, then dark", theme(("nonsense", ""), ("#1e3a8a", "")), False),
+    ("dark for another scheme, then light", theme(("#1e3a8a", ' media="not all"'), ("#fde68a", "")), True),
+]
+check("icons, cover", all(got == want for _, got, want in icons),
+      "; ".join(f"{name}: {'dark' if got else 'light'}" for name, got, _ in icons))
+theme(("#1e3a8a", ""))
+go("index.html")
+after = dark_icons()
+themed = theme(("#1e3a8a", ""))
+check("icons, plain", after and themed, f"after a dark covering page: {'dark' if after else 'light'};"
+      f" with a dark theme-color of its own: {'dark' if themed else 'light'}")
 sys.exit(0 if all(results) else 1)
 PY

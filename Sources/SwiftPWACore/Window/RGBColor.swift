@@ -17,6 +17,12 @@ public struct RGBColor: Sendable, Equatable {
         self.blue = blue
     }
 
+    /// Whether dark text or icons are the readable ones on this colour: its
+    /// relative luminance is over half.
+    package var isLight: Bool {
+        0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.5
+    }
+
     /// Parse a hex string. Returns `nil` for anything that isn't 3- or
     /// 6-digit hex (with an optional leading `#`).
     public init?(hex: String) {

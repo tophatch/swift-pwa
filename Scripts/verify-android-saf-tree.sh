@@ -100,18 +100,20 @@ ui_dump() {
     [ -s "$DUMP" ]
 }
 
-# Tap the centre of the first node whose text is exactly $1. By text, so the
+# Tap the centre of the first node whose text is $1, in any case: Android's own
+# picker has said both "USE THIS FOLDER" and "Use this folder". By text, so the
 # same script works on a phone, a tablet and a fold — a coordinate wouldn't
-# survive any of those.
+# survive any of those. With `tail` as $2 it takes the last one, which is the
+# one in front when something is drawn over a node with the same text.
 ui_tap_text() {
-    local want="$1" bounds x1 y1 x2 y2
+    local want="$1" pick="${2:-head}" bounds x1 y1 x2 y2
     ui_dump || return 1
     # One node per line first: the dump is a single line, and a greedy match
     # across it would pair one node's text with another's bounds.
     bounds="$(tr '<' '\n' < "$DUMP" \
-        | grep -F "text=\"$want\"" \
+        | grep -iF "text=\"$want\"" \
         | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' \
-        | head -1 || true)"
+        | "$pick" -1 || true)"
     [ -n "$bounds" ] || return 1
     bounds="${bounds#bounds=\"}"; bounds="${bounds%\"}"
     IFS=',[]' read -r _ x1 y1 _ x2 y2 _ <<< "$bounds"
@@ -440,9 +442,10 @@ drive_picker() {
     fi
     local device
     device="$("${ADB[@]}" shell settings get global device_name | tr -d '\r')"
-    if ui_tap_desc "Show roots"; then
+    if ! grep -qF "text=\"Files on $device\"" "$DUMP" && ui_tap_desc "Show roots"; then
         "${ADB[@]}" shell sleep 2 >/dev/null 2>&1 || true
-        ui_tap_text "$device" && "${ADB[@]}" shell sleep 3 >/dev/null 2>&1 || true
+        # The title behind the drawer can be the device's name too.
+        ui_tap_text "$device" tail && "${ADB[@]}" shell sleep 3 >/dev/null 2>&1 || true
     fi
     ui_tap_text_scrolling "Download" || { SKIP_REASON="no 'Download' row in the picker"; return 1; }
     "${ADB[@]}" shell sleep 3 >/dev/null 2>&1 || true

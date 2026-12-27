@@ -26,8 +26,11 @@ private final class RecordingURLOpener: URLOpener, @unchecked Sendable {
         lock.withLock { _opened }
     }
 
-    /// Wait until something has been opened, up to `seconds`.
-    func waitForOpen(seconds: Double = 3) async -> URL? {
+    /// Wait until something has been opened, up to `seconds`. No test asserts on
+    /// the deadline, so it is only there to end a run that will never finish.
+    /// It has to outlast a hosted runner with three cores running the whole
+    /// suite at once, where 3 s expired before the flow had been scheduled.
+    func waitForOpen(seconds: Double = 20) async -> URL? {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
             if let first = opened.first { return first }

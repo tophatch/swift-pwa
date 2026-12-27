@@ -53,6 +53,13 @@ public final class MockWindow: Window {
         }
     }
 
+    /// How many `eventStream()`s are live. `emit` reaches only these, so a test
+    /// that subscribes through the bridge waits for one before emitting: the
+    /// bridge counts a subscription as active before its handler gets here.
+    public var observerCount: Int {
+        continuations.count
+    }
+
     /// Manually push an event to all current subscribers.
     public func emit(_ event: WindowEvent) {
         for c in continuations.values { c.yield(event) }

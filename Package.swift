@@ -295,7 +295,7 @@ let package = Package(
         // swift-crypto is CryptoKit's API off Apple: Ed25519 for the
         // updaters and `swift-pwa updater`, SHA-256 for artifact pins and
         // PKCE. Linked only on `cryptoPlatforms`; Apple uses CryptoKit.
-        .package(url: "https://github.com/apple/swift-crypto", "3.0.0" ..< "5.0.0"),
+        .package(url: "https://github.com/apple/swift-crypto", "3.0.0" ..< "6.0.0"),
         // ZIPFoundation backs the optional `SwiftPWAArchive` target (the
         // `fs.extractZip` engine). It's isolated in its own target so apps
         // that don't import content packs never link it — `SwiftPWACore`

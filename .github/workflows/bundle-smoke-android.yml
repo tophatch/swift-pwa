@@ -31,18 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Swift
-        # The tarball directly, for the reasons in ci.yml's next-toolchain-linux
-        # job: setup-swift doesn't have 6.4, and swiftly 404s on x.y.0.
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y libcurl4-openssl-dev libncurses-dev libpython3-dev libxml2-dev
-          base="https://download.swift.org/swift-${SWIFT_RELEASE}-release/ubuntu2404"
-          name="swift-${SWIFT_RELEASE}-RELEASE-ubuntu24.04"
-          curl -fsSL "${base}/swift-${SWIFT_RELEASE}-RELEASE/${name}.tar.gz" -o /tmp/swift.tar.gz
-          sudo mkdir -p /opt/swift
-          sudo tar xzf /tmp/swift.tar.gz -C /opt/swift --strip-components=1
-          echo "/opt/swift/usr/bin" >> "$GITHUB_PATH"
+        uses: ./.github/actions/setup-swift-linux
+        with:
+          version: ${{ env.SWIFT_RELEASE }}
       - name: Install the Swift Android SDK
         run: |
           swift --version

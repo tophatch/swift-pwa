@@ -1,0 +1,45 @@
+name: Set up Swift on Linux
+description: Installs a swift.org release on an x86_64 Ubuntu 24.04 runner.
+
+# From swift.org directly: `swift-actions/setup-swift@v2` knows no release after
+# 6.2.1, and `swiftly install 6.4.0` 404s on a URL it builds *without* the patch
+# component. swift.org's own path keeps it (`swift-6.4.0-release/…`) while the
+# compiler banner of an x.y.0 release prints `swift-6.4-RELEASE`, which is the
+# trap in the middle.
+
+inputs:
+  version:
+    # The Linux floor, for every job that doesn't name another. Keep it in step
+    # with `.swift-version` and with the workflow `swift-pwa init` writes
+    # (GenerateCITests checks both). Never below 6.2: under 6.0.x the GTK4
+    # backend renders nothing. The window stays on about:blank, because the
+    # `pwa://` scheme handler is never invoked, and nothing is logged.
+    description: The release, with its patch component (6.4.0, not 6.4).
+    default: "6.4.4"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Swift ${{ inputs.version }}
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        # What the toolchain itself links or loads, beyond the runner image.
+        sudo apt-get update
+        sudo apt-get install -y libcurl4-openssl-dev libncurses-dev libpython3-dev libsqlite3-0 libxml2-dev
+        name="swift-${VERSION}-RELEASE-ubuntu24.04"
+        curl -fsSL "https://download.swift.org/swift-${VERSION}-release/ubuntu2404/swift-${VERSION}-RELEASE/${name}.tar.gz" \
+          -o "$RUNNER_TEMP/swift.tar.gz"
+        sudo mkdir -p /opt/swift
+        # Strip only the version-named top directory, never the `usr/` under it:
+        # `swift --version` runs fine from a flattened `bin/`, but swiftbuild
+        # derives the toolchain root from the binary's path and then looks for
+        # `swiftc` relative to the *working directory* (`…/swift-pwa/swiftc is
+        # not an executable file`). Keep the layout swiftly and the distro
+        # packages use.
+        sudo tar xzf "$RUNNER_TEMP/swift.tar.gz" -C /opt/swift --strip-components=1
+        rm "$RUNNER_TEMP/swift.tar.gz"
+        echo "/opt/swift/usr/bin" >> "$GITHUB_PATH"
+        /opt/swift/usr/bin/swift --version

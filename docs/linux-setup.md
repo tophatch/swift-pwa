@@ -14,19 +14,21 @@ have WebKitGTK 6.0 in apt without a PPA). Pick GTK4 for modern distros
 and the long-term direction. JS↔Swift bridge round-trip is verified
 end-to-end against `Examples/HelloPWA` on both.
 
-## 1. Install Swift 6.2+
+## 1. Install Swift 6.4+
 
-> **6.2 is a hard floor on Linux, and 6.0.x fails in a way that looks like your
-> app's fault.** Under Swift 6.0.3 the GTK4 backend never renders: the window
-> opens on `about:blank` and stays there, because the custom `pwa://` scheme
-> handler is never invoked — silently, with nothing on stderr. Verified on a
-> real GTK4 box, same commit either side: an empty document under 6.0.3, a fully
-> loaded page under 6.2 and 6.3.1. If you see a blank window and no error, check
-> `swift --version` first.
+> **6.4 is what swift-pwa is built and tested with on Linux.** Older releases
+> fail in two ways:
+>
+> - **6.2** can stop in a dependency, with `unknown attribute 'nonexhaustive'`:
+>   swift-crypto 5 says it supports 6.2, and 5.4.0 doesn't compile on 6.2.0.
+> - **6.0.x** builds, and the GTK4 backend then never renders. The window opens
+>   on `about:blank` and stays there, because the custom `pwa://` scheme handler
+>   is never invoked, with nothing on stderr. If you see a blank window and no
+>   error, check `swift --version` first.
 >
 > Mind that **swiftly honours the `.swift-version` file inside a checkout**, so
 > the toolchain building your app may not be the one your login shell reports.
-> This repo pins `6.2` there.
+> This repo pins `6.4` there.
 
 The recommended path is Swiftly, the official toolchain manager.
 Per [swift.org/install/linux](https://www.swift.org/install/linux/) the
@@ -39,8 +41,8 @@ curl -O https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz && \
     . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh" && \
     hash -r
 
-swiftly install latest    # or pin a version, e.g. `swiftly install 6.2.0`
-swift --version           # expect 6.2+
+swiftly install latest    # or pin a version, e.g. `swiftly install 6.4.4`
+swift --version           # expect 6.4+
 ```
 
 (The older `curl … swiftly-install.sh | bash` flow is deprecated — that
@@ -1007,8 +1009,9 @@ runs hot enough on the hosted gtk runners that blind retries began failing
 otherwise-green jobs (the hang eats `swift test`'s stdout summary, so a
 wrapper can't tell "passed then hung" from "hung mid-run"). CI now runs the
 Linux test step through [`Scripts/ci-test-linux.sh`](../Scripts/ci-test-linux.sh),
-which sidesteps that entirely: it launches the **built test bundle directly**
-(`swift build --build-tests` runs first) and has swift-testing write its
+which sidesteps that entirely: it launches the **built tests directly**
+(`swift build --build-tests` runs first; 6.4 leaves one runner per target, and
+each is run in turn) and has swift-testing write its
 **structured event stream to a file** (`--event-stream-output-path`). Two
 facts make that robust:
 

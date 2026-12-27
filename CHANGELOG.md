@@ -160,6 +160,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Linux needs Swift 6.4** (from 6.2). It is what `swiftly install latest` gives
+  a new adopter, while CI, the published CLI and the generated release workflow
+  were all on 6.2.1, the newest `swift-actions/setup-swift` can install. They now
+  take 6.4.4 from swift.org, through one local action. An existing project's
+  workflow moves with `swift-pwa generate-ci --force`. 6.4 builds one test runner
+  per target where there was one bundle, so `Scripts/ci-test-linux.sh` runs each
+  of them, and a filter that matches no test is now an error. The 6.2 floor was
+  there because GTK4 rendered nothing under 6.0, so a fresh app was bundled and
+  looked at under 6.4.4, on GTK4 and GTK3.
+- **swift-crypto 5 is allowed.** An app that needed it couldn't use swift-pwa.
+  5.4.0 doesn't compile on Swift 6.2.0, though it says it does, so an Android
+  build with a 6.2 SDK has to hold it back:
+  [docs/android-setup.md](docs/android-setup.md#what-you-need).
 - **Android apps target API 36, which Google Play has required since
   2026-08-31.** The default was 34, so an app built with it couldn't be
   published or updated. `init` writes the number into `pwa.json`, so an existing

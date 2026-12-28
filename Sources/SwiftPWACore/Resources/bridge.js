@@ -550,9 +550,12 @@
         let mayBePlaying = false;
         let warnedAboutActivation = false;
 
+        // One at a time: the host runs invokes concurrently, so a stop sent
+        // right behind a start could be handled first and leave it running.
+        let last = Promise.resolve();
         const send = (pattern) => {
             mayBePlaying = pattern.length > 0;
-            invoke("__haptics.vibrate", { pattern }).catch((e) => {
+            last = last.then(() => invoke("__haptics.vibrate", { pattern })).catch((e) => {
                 console.warn("swift-pwa: navigator.vibrate failed:", e && e.message ? e.message : e);
             });
         };

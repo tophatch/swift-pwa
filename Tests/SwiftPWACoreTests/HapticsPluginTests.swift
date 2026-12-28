@@ -49,6 +49,32 @@ struct HapticsPluginTests {
         #expect(calls == [[]])
     }
 
+    /// Every window shares the hardware, and each one sends a stop as it goes
+    /// hidden, whether or not what's playing is its own.
+    @Test("a window's stop leaves another window's vibration playing")
+    func stopBelongsToItsWindow() async {
+        let app = MockAppContext()
+        let haptics = MockHaptics()
+        app.use(HapticsPlugin(haptics))
+        let first = CommandCaller.page(WindowID()), second = CommandCaller.page(WindowID())
+        func vibrate(_ pattern: String, from caller: CommandCaller) async {
+            let payload = Data(#"{"pattern":\#(pattern)}"#.utf8)
+            let invocation = Invocation(id: 1, command: "__haptics.vibrate", payload: payload)
+            _ = await app.registry.dispatch(
+                CommandContext(invocation: invocation, caller: caller, appContext: app)
+            )
+        }
+        let tap = [HapticPulse(start: 0, duration: 0.01)], buzz = [HapticPulse(start: 0, duration: 5)]
+
+        await vibrate("[10]", from: first)
+        await vibrate("[5000]", from: second)
+        await vibrate("[]", from: first)
+        #expect(haptics.calls == [tap, buzz])
+
+        await vibrate("[]", from: second)
+        #expect(haptics.calls == [tap, buzz, []])
+    }
+
     @Test("a short pulse is a tap and a long one isn't")
     func tapLimit() {
         #expect(HapticPulse(start: 0, duration: 0.01).isTap)

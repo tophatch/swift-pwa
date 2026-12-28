@@ -21,12 +21,34 @@ public struct HapticsPlugin: Plugin {
 
     public func register(into registry: CommandRegistry, app _: any AppContext) {
         let haptics = haptics
+        let player = Player()
         registry.register(
             "__haptics.vibrate",
-            typed: { (args: VibrateArgs, _) async throws -> EmptyResult in
-                try await haptics.vibrate(HapticPulse.pulses(fromPattern: args.pattern))
+            typed: { (args: VibrateArgs, ctx) async throws -> EmptyResult in
+                let pulses = HapticPulse.pulses(fromPattern: args.pattern)
+                if player.accepts(pulses, from: ctx.caller) {
+                    try await haptics.vibrate(pulses)
+                }
                 return EmptyResult()
             }
         )
+    }
+
+    /// Whose pattern is playing. Every window shares the hardware, and a page
+    /// sends a stop when it's hidden, so a stop only counts from the window that
+    /// started the pattern.
+    private final class Player: @unchecked Sendable {
+        private let lock = NSLock()
+        private var caller: CommandCaller?
+
+        func accepts(_ pulses: [HapticPulse], from caller: CommandCaller) -> Bool {
+            lock.withLock {
+                guard pulses.isEmpty else {
+                    self.caller = caller
+                    return true
+                }
+                return self.caller == nil || self.caller == caller
+            }
+        }
     }
 }

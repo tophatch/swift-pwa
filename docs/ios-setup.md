@@ -664,8 +664,7 @@ for before.
 ## Fullscreen
 
 `window.setFullscreen(true)` hides the status bar and asks iOS to hide the home
-indicator, which is meant to fade out until the user touches the screen. `false`
-undoes both, and `window.isFullscreen` reports the state. Where UIKit hides the
+indicator. `false` undoes both, and `window.isFullscreen` reports the state. Where UIKit hides the
 status bar by itself, as on most iPhones in landscape, it stays hidden either way.
 
 `env(safe-area-inset-*)` and the `--swiftpwa-bar-*` properties follow the change,
@@ -687,9 +686,12 @@ So the inner screen gives back the whole rail, while the cover screen keeps its
 of `env(safe-area-inset-right)` gains nothing. One that runs under the rail gets
 its top-right corner back. The bottom inset stayed at 34 on both.
 
-Two things aren't measured: a Dynamic Island iPhone, and what fullscreen adds
-for the home indicator. On the Duo's cover screen the indicator faded about 1.5
-seconds after launch on an untouched screen, fullscreen or not.
+**The home indicator looked the same with fullscreen on or off.** On the Duo, on
+both screens, iOS fades it soon after launch and a tap on the page doesn't bring it
+back, whatever the app asks for. Another iPhone or an older iOS may differ. Swiping up
+still goes home at the first try in fullscreen.
+
+A Dynamic Island iPhone hasn't been measured.
 
 To read another device, over USB:
 

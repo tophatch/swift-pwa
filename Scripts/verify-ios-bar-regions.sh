@@ -29,7 +29,7 @@
 # --fullscreen measures `window.setFullscreen` (#370) instead: the insets and
 # bar regions before, during and after it. It holds fullscreen for a few
 # seconds, so look at the device — only that shows the status bar going. It says
-# nothing about the home indicator, which can fade on an untouched screen anyway.
+# nothing about the home indicator, which iOS can hide whatever the app asks for.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

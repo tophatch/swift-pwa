@@ -45,7 +45,7 @@ When adding new cases:
 | Updater      | 10    | **macOS ✓**¹   |
 | OAuth        | 2     | **scripted ✓**²|
 | App icons    | 3     | **scripted ✓**³|
-| Haptics      | 1     | **mostly ✓**⁴  |
+| Haptics      | 1     | **✓**⁴         |
 
 ¹ **macOS cases 1 + 2 verified end-to-end 2026-07-14** against a real
 bundled `Examples/HelloPWA` + the real `AppleUpdater` (ad-hoc and
@@ -131,13 +131,13 @@ silently using the timeout instead.
 ---
 
 ⁴ **Haptics walked 2026-12-28.** *iPhone* (an iPhone Duo, iOS 27.3): every button
-was felt, 10 lighter than 30, and looping audio logged no pause. Still open there:
-the pattern as two separate taps, a dip in the audio, and haptics after coming back
-from the background. *Android* (a Galaxy Z Fold8, Android 17): the system logged
-each vibration at about its length, the pattern as two, also with audio playing and
-after coming back, and none for a control app built without `VIBRATE`. By hand the four
-were distinct and the pattern felt like two; the long one ran on. *Mac* (a MacBook Air M5's trackpad): all six counts right,
-without being told that two keys do nothing.
+was felt, 10 lighter than 30, the pattern as two, with no pause or noticeable dip
+in looping audio, and it still worked after going Home and back. *Android* (a
+Galaxy Z Fold8, Android 17): the system logged each vibration at about its length,
+the pattern as two, also with audio playing and after coming back, and none for a
+control app built without `VIBRATE`. By hand the four were distinct and the
+pattern felt like two; the long one ran on. *Mac* (a MacBook Air M5's trackpad):
+all six counts right, without being told that two keys do nothing.
 
 ## App icons
 

@@ -29,7 +29,7 @@
             cornerProbe = CornerRadii.makeProbe(over: view)
         }
 
-        /// Hides the status bar, and the home indicator until the next touch
+        /// Hides the status bar, and asks iOS to hide the home indicator
         /// (#370). The window itself always fills its scene.
         var isFullscreen = false {
             didSet {

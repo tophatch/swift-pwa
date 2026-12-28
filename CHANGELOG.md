@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could show a page unobstructed on one platform only. The safe-area insets and
   `--swiftpwa-bar-*` regions are read again after the change. Measured on an
   iPhone Duo: unfolded in landscape, the page gets the whole 84pt rail back. The
-  cover screen keeps the inset and only the status cluster goes. See
+  cover screen keeps the inset and only the status cluster goes. The home indicator
+  looked the same there either way, because iOS hides it by itself. See
   [docs/ios-setup.md](docs/ios-setup.md#fullscreen).
 
 ### Fixed

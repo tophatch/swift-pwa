@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `VIBRATE` permission, which the generated manifest didn't declare. Without it
   the call returned `true` and did nothing. It's an install-time permission, so
   the user isn't asked.
+- **iOS: `--team` signs when two certificates have the same name.** The build gave
+  `codesign` the certificate's name, which it refuses as ambiguous when a new
+  certificate sits beside the revoked one it replaced. It now passes the certificate's SHA-1. It
+  also takes the certificate from the profile first and the team ID second, since
+  the profile may list only one of the two.
 - **`init` indents the end of `App.swift` like the rest of it.** `backgroundColor`
   and `rememberState` landed eight spaces too deep. The Swift files it writes also
   end with a newline now, and a doubled blank line is gone.

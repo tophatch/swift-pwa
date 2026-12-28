@@ -160,9 +160,9 @@ just your 10-character **Team ID** and swift-pwa fills in the rest:
 
 ```bash
 swift-pwa build --target ios --team ABCDE12345
-# → selects that team's "Apple Development" identity,
-#   finds a matching installed .mobileprovision,
-#   derives entitlements from it, then signs as usual.
+# → finds a matching installed .mobileprovision,
+#   derives entitlements from it, and signs with the
+#   certificate it lists.
 ```
 
 It only fills the inputs you didn't pass — any explicit `--sign` /
@@ -170,6 +170,13 @@ It only fills the inputs you didn't pass — any explicit `--sign` /
 installed portal profile; if none matches it says so and you fall back to the
 explicit flags. Find your Team ID with `security find-identity -v -p codesigning`
 (the `(……)` suffix) or in the Apple Developer portal.
+
+**Two certificates can share a name.** A new certificate has the same name as the
+one it replaces, and the keychain keeps the old one, revoked or not. `codesign`
+refuses a name that matches both (`ambiguous (matches …)`). `--team` avoids that: it
+picks the certificate the profile lists and passes `codesign` its SHA-1. With an
+explicit `--sign`, pass the SHA-1 that `security find-identity -v -p codesigning`
+prints in place of the name.
 
 **The target device is part of the match.** A development profile lists the
 devices it was minted for, and the OS refuses it on any other — `0xe8008012`,

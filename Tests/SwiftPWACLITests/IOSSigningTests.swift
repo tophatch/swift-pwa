@@ -79,20 +79,35 @@ struct IOSSigningTests {
             let cert = Data("a-fake-DER-cert".utf8)
             let hash = Insecure.SHA1.hash(data: cert).map { String(format: "%02X", $0) }.joined()
             let plist: [String: Any] = ["DeveloperCertificates": [cert]]
+            let mine = IOSSigning.Identity(hash: hash.lowercased(), name: "Apple Development: me (ABCDE12345)")
             let identities = [
-                (hash: "0000000000000000000000000000000000000000", name: "Apple Development: other (AAA)"),
-                (hash: hash.lowercased(), name: "Apple Development: me (ABCDE12345)")
+                IOSSigning.Identity(
+                    hash: "0000000000000000000000000000000000000000", name: "Apple Development: other (AAA)"
+                ),
+                mine
             ]
             // find-identity prints the hash uppercase; ours here is lowercase —
             // the match must be case-insensitive (it uppercases both sides).
-            #expect(IOSSigning.identityForProfile(plist: plist, identities: identities)
-                == "Apple Development: me (ABCDE12345)")
+            #expect(IOSSigning.identityForProfile(plist: plist, identities: identities) == mine)
+        }
+
+        /// A renewed certificate keeps its name, so a keychain can hold two that
+        /// differ only in their hash, and the profile lists one of them.
+        @Test("identityForProfile tells two certificates with one name apart")
+        func identityAmongSameNames() {
+            let name = "Apple Development: me (ABCDE12345)"
+            let identities = ["old-cert", "new-cert"].map { cert in
+                let hash = Insecure.SHA1.hash(data: Data(cert.utf8)).map { String(format: "%02X", $0) }.joined()
+                return IOSSigning.Identity(hash: hash, name: name)
+            }
+            let plist: [String: Any] = ["DeveloperCertificates": [Data("new-cert".utf8)]]
+            #expect(IOSSigning.identityForProfile(plist: plist, identities: identities) == identities[1])
         }
 
         @Test("identityForProfile returns nil when no installed cert is authorized")
         func identityNoMatch() {
             let plist: [String: Any] = ["DeveloperCertificates": [Data("cert-A".utf8)]]
-            let identities = [(hash: "DEADBEEF", name: "Apple Development: unrelated (BBB)")]
+            let identities = [IOSSigning.Identity(hash: "DEADBEEF", name: "Apple Development: unrelated (BBB)")]
             #expect(IOSSigning.identityForProfile(plist: plist, identities: identities) == nil)
             #expect(IOSSigning.identityForProfile(plist: [:], identities: identities) == nil)
         }

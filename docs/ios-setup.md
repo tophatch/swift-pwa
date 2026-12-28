@@ -160,9 +160,9 @@ just your 10-character **Team ID** and swift-pwa fills in the rest:
 
 ```bash
 swift-pwa build --target ios --team ABCDE12345
-# → selects that team's "Apple Development" identity,
-#   finds a matching installed .mobileprovision,
-#   derives entitlements from it, then signs as usual.
+# → finds a matching installed .mobileprovision,
+#   derives entitlements from it, and signs with the
+#   certificate it lists.
 ```
 
 It only fills the inputs you didn't pass — any explicit `--sign` /
@@ -170,6 +170,13 @@ It only fills the inputs you didn't pass — any explicit `--sign` /
 installed portal profile; if none matches it says so and you fall back to the
 explicit flags. Find your Team ID with `security find-identity -v -p codesigning`
 (the `(……)` suffix) or in the Apple Developer portal.
+
+**Two certificates can share a name.** A new certificate has the same name as the
+one it replaces, and the keychain keeps the old one, revoked or not. `codesign`
+refuses a name that matches both (`ambiguous (matches …)`). `--team` avoids that: it
+picks the certificate the profile lists and passes `codesign` its SHA-1. With an
+explicit `--sign`, pass the SHA-1 that `security find-identity -v -p codesigning`
+prints in place of the name.
 
 **The target device is part of the match.** A development profile lists the
 devices it was minted for, and the OS refuses it on any other — `0xe8008012`,
@@ -653,6 +660,50 @@ What it takes, so an app with a paid team can decide for itself:
 Until someone runs that end to end, it stays documented rather than
 implemented: an untested signing path is the shape of bug this project has paid
 for before.
+
+## Fullscreen
+
+`window.setFullscreen(true)` hides the status bar and asks iOS to hide the home
+indicator. `false` undoes both, and `window.isFullscreen` reports the state. Where UIKit hides the
+status bar by itself, as on most iPhones in landscape, it stays hidden either way.
+
+`env(safe-area-inset-*)` and the `--swiftpwa-bar-*` properties follow the change,
+as they do a rotation, so lay the page out with those rather than assuming that
+hiding the bar frees its space. Measured on an iPhone Duo, iOS 27.3; every value
+not listed stayed the same, and all of them came back afterwards:
+
+| Posture | Value | Before | Fullscreen |
+| --- | --- | --- | --- |
+| Cover screen, portrait | `env(safe-area-inset-right)` | 84 | 84 |
+| | `--swiftpwa-bar-right-top` | 174 | 82 |
+| Unfolded, landscape | `env(safe-area-inset-right)` | 84 | 0 |
+| | `--swiftpwa-bar-top-right` | 84 | 16 |
+| | `--swiftpwa-bar-bottom-right` | 84 | 16 |
+| | `--swiftpwa-bar-right-top` | 124 | 16 |
+
+So the inner screen gives back the whole rail, while the cover screen keeps its
+84pt inset and only takes the status cluster away. A page there that keeps clear
+of `env(safe-area-inset-right)` gains nothing. One that runs under the rail gets
+its top-right corner back. The bottom inset stayed at 34 on both.
+
+**The home indicator looked the same with fullscreen on or off.** On the Duo, on
+both screens, iOS fades it soon after launch and a tap on the page doesn't bring it
+back, whatever the app asks for. Another iPhone or an older iOS may differ. Swiping up
+still goes home at the first try in fullscreen.
+
+A Dynamic Island iPhone hasn't been measured.
+
+To read another device, over USB:
+
+```bash
+Scripts/verify-ios-bar-regions.sh --team <id> --fullscreen
+```
+
+It prints the insets and bar regions before, during and after fullscreen, and
+checks that they come back.
+
+`window.fullscreen` in `pwa.json` has no effect on iOS or Android. Call
+`window.setFullscreen` from the page instead.
 
 ## Bar regions
 

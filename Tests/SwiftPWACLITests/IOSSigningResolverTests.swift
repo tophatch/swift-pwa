@@ -45,14 +45,26 @@ struct IOSSigningResolverTests {
         #expect(ids[1].hash == "1122334455667788990011223344556677889900")
     }
 
+    /// The output from a Mac whose certificate was revoked and issued again:
+    /// same name, and counted as valid.
+    @Test("parseIdentities skips a revoked certificate that -v still lists")
+    func parseRevokedIdentity() {
+        let out = """
+          1) ABCDEF0123456789ABCDEF0123456789ABCDEF01 "Apple Development: Dev (ABCDE12345)" (CSSMERR_TP_CERT_REVOKED)
+          2) 1122334455667788990011223344556677889900 "Apple Development: Dev (ABCDE12345)"
+             2 valid identities found
+        """
+        #expect(IOSSigning.parseIdentities(out).map(\.hash) == ["1122334455667788990011223344556677889900"])
+    }
+
     @Test("selectIdentity prefers Apple Development and matches the team id")
     func selectIdentity() {
         let ids = [
-            (hash: "h1", name: "Apple Distribution: Example Inc (ABCDE12345)"),
-            (hash: "h2", name: "Apple Development: dev@example.com (ABCDE12345)"),
-            (hash: "h3", name: "Apple Development: other@example.com (ZZZZZ99999)")
+            IOSSigning.Identity(hash: "h1", name: "Apple Distribution: Example Inc (ABCDE12345)"),
+            IOSSigning.Identity(hash: "h2", name: "Apple Development: dev@example.com (ABCDE12345)"),
+            IOSSigning.Identity(hash: "h3", name: "Apple Development: other@example.com (ZZZZZ99999)")
         ]
-        #expect(IOSSigning.selectIdentity(team: team, from: ids) == "Apple Development: dev@example.com (ABCDE12345)")
+        #expect(IOSSigning.selectIdentity(team: team, from: ids) == ids[1])
         #expect(IOSSigning.selectIdentity(team: "NOPE000000", from: ids) == nil)
     }
 

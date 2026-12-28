@@ -24,7 +24,12 @@
 #
 # Usage:
 #   Scripts/verify-ios-bar-regions.sh --team <apple-team-id> [--device <name|udid>]
-#                                     [--out <dir>] [--no-build]
+#                                     [--out <dir>] [--no-build] [--fullscreen]
+#
+# --fullscreen measures `window.setFullscreen` (#370) instead: the insets and
+# bar regions before, during and after it. It holds fullscreen for a few
+# seconds, so look at the device — only that shows the status bar going. It says
+# nothing about the home indicator, which iOS can hide whatever the app asks for.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,13 +37,15 @@ TEAM="${SWIFT_PWA_IOS_TEAM:-}"
 DEVICE=""
 OUT_DIR=""
 BUILD=1
+FULLSCREEN=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --team) TEAM="$2"; shift 2 ;;
         --device) DEVICE="$2"; shift 2 ;;
         --out) OUT_DIR="$2"; shift 2 ;;
         --no-build) BUILD=0; shift ;;
-        *) echo "usage: $0 --team <id> [--device <name|udid>] [--out <dir>] [--no-build]" >&2; exit 2 ;;
+        --fullscreen) FULLSCREEN=1; shift ;;
+        *) echo "usage: $0 --team <id> [--device <name|udid>] [--out <dir>] [--no-build] [--fullscreen]" >&2; exit 2 ;;
     esac
 done
 [ -n "$TEAM" ] || { echo "--team (or \$SWIFT_PWA_IOS_TEAM) is required — a free personal team is fine" >&2; exit 2; }
@@ -79,6 +86,14 @@ echo "== driving the probe =="
 # `drive` builds, signs, installs and launches the debug app, then reads the
 # page over USB.
 DRIVE_ARGS=(--target ios "${DEV[@]}" --team "$TEAM" --allow-provisioning-registration)
+
+if [ "$FULLSCREEN" -eq 1 ]; then
+    REPORT="$OUT_DIR/fullscreen.json"
+    (cd "$APP_DIR" && "$CLI" drive eval "${DRIVE_ARGS[@]}" "window.fullscreenProbe()") | tail -1 > "$REPORT"
+    python3 "$REPO/Scripts/report-ios-fullscreen.py" "$REPORT"
+    exit
+fi
+
 (cd "$APP_DIR" && "$CLI" drive eval "${DRIVE_ARGS[@]}" "JSON.stringify(window.barProbe())") | tail -1 > "$REPORT"
 
 echo "== capturing the active display =="

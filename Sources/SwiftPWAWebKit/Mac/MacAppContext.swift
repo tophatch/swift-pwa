@@ -40,6 +40,8 @@
             use(PermissionsPlugin())
             use(EventsPlugin())
             use(ClipboardPlugin(SystemClipboard()))
+            // Backs the `navigator.vibrate` fill: WebKit has no Vibration API.
+            use(HapticsPlugin(SystemHaptics()))
         }
 
         @discardableResult

@@ -719,13 +719,32 @@ line, requests served one connection at a time:
 | `screenshot` | `{window?}` | `{pngBase64, bytes}` |
 | `window.setSize` | `{width, height, window?}` | the size the window actually took |
 | `window.setPosition` | `{x, y, window?}` | the position the window actually took |
-| `input.pointer` | `{type, x, y, pointerType?, button?, clickCount?, pressure?, tiltX?, tiltY?, modifiers?, window?}` | `null` |
-| `input.key` | `{type, key, code?, text?, modifiers?, window?}` | `null` |
+| `input.pointer` | `{type, x, y, pointerType?, button?, buttons?, clickCount?, pressure?, tiltX?, tiltY?, modifiers?, window?}` | `null` |
+| `input.key` | `{type, key, code?, text?, modifiers?, activate?, window?}` | `null` |
 | `input.wheel` | `{x, y, deltaX?, deltaY?, modifiers?, window?}` | `null` |
 
 `type` is `down` / `up` / `move` for a pointer and `down` / `up` for a key.
 `modifiers` is an array — `["shift", "meta"]`. Coordinates are window-local CSS
 pixels; `capabilities.input` says what the backend will actually accept.
+`activate` brings the app forward before the keystroke, which macOS menu
+shortcuts such as ⌘C need.
+
+**A drag's moves need `buttons: ["left"]`.** `button` names the button that a
+`down` or `up` changes; `buttons` lists the ones held during the event, as in the
+DOM. A `move` without it is a hover, so the page sees a press and a release with
+no dragging in between. (On GTK4 the display server tracks held buttons itself,
+so a drag works either way there.) The `down` and the `up` don't need it:
+
+```jsonc
+{"id": 1, "token": "8f0c…", "cmd": "input.pointer", "payload": {"type": "down", "x": 20, "y": 20}}
+{"id": 2, "token": "8f0c…", "cmd": "input.pointer", "payload": {"type": "move", "x": 60, "y": 20, "buttons": ["left"]}}
+{"id": 3, "token": "8f0c…", "cmd": "input.pointer", "payload": {"type": "move", "x": 100, "y": 20, "buttons": ["left"]}}
+{"id": 4, "token": "8f0c…", "cmd": "input.pointer", "payload": {"type": "up", "x": 100, "y": 20}}
+```
+
+Send several moves, not one: a gesture that reads speed or distance needs points
+in between. `swift-pwa drive drag` and the MCP `app_drag` tool do all of this for
+you.
 
 Errors come back as `{"id": 1, "ok": false, "error": {"code", "message"}}`:
 

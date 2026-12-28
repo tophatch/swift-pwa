@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haptics probe</title>
+<style>
+  :root { color-scheme: light; font: 17px -apple-system, system-ui, sans-serif; }
+  body { margin: 0; padding: calc(env(safe-area-inset-top) + 24px) 24px 24px; background: #fff; }
+  button { display: block; width: 100%; margin: 0 0 12px; padding: 14px; font: inherit; border: 0;
+           border-radius: 12px; background: #e9eefb; }
+  pre { font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <button data-pattern="10">10 ms</button>
+  <button data-pattern="30">30 ms</button>
+  <button data-pattern="400">400 ms</button>
+  <button data-pattern="[20,80,20]">20, 80, 20</button>
+  <button id="long">5000, stopped after 1 s</button>
+  <button id="audio">Audio: off</button>
+  <button id="full">Fullscreen: off</button>
+  <p>On a Mac, rest a finger on the trackpad and press the keys A to F, counting the taps. A click has
+    haptics of its own, which would hide these.</p>
+  <pre id="log"></pre>
+  <script>
+    const lines = [];
+    const note = (text) => {
+        lines.push(text);
+        document.getElementById("log").textContent = lines.slice(-8).join("\n");
+    };
+    // Always `true` with a gesture behind it, felt or not.
+    const vibrate = (pattern) => note(`vibrate(${JSON.stringify(pattern)}) -> ${navigator.vibrate(pattern)}`);
+
+    for (const button of document.querySelectorAll("[data-pattern]")) {
+        button.onclick = () => vibrate(JSON.parse(button.dataset.pattern));
+    }
+    document.getElementById("long").onclick = () => {
+        vibrate(5000);
+        setTimeout(() => vibrate(0), 1000);
+    };
+
+    // C and F do nothing, so that counting a tap for the others means
+    // something. The log shows only the key: the answers are in
+    // docs/manual-test-cases.md.
+    const keys = { a: 10, b: [20, 600, 20, 600, 20], d: 400, e: [20, 600, 20] };
+    addEventListener("keydown", (event) => {
+        if (event.repeat || !/^[a-f]$/.test(event.key)) return;
+        note("key " + event.key.toUpperCase());
+        if (event.key in keys) navigator.vibrate(keys[event.key]);
+    });
+
+    // Two seconds of a 330 Hz sine, looped: a whole number of cycles, so the
+    // loop has no click to mistake for the haptics interrupting it.
+    const rate = 22050, count = rate * 2;
+    const wav = new DataView(new ArrayBuffer(44 + count * 2));
+    [0x52494646, 0x57415645, 0x666d7420, 0x64617461].forEach((id, i) => wav.setUint32([0, 8, 12, 36][i], id));
+    wav.setUint32(4, 36 + count * 2, true);
+    wav.setUint32(16, 16, true);
+    wav.setUint16(20, 1, true);
+    wav.setUint16(22, 1, true);
+    wav.setUint32(24, rate, true);
+    wav.setUint32(28, rate * 2, true);
+    wav.setUint16(32, 2, true);
+    wav.setUint16(34, 16, true);
+    wav.setUint32(40, count * 2, true);
+    for (let i = 0; i < count; i++) wav.setInt16(44 + i * 2, 5000 * Math.sin(2 * Math.PI * 330 * i / rate), true);
+    const tone = new Audio(URL.createObjectURL(new Blob([wav], { type: "audio/wav" })));
+    tone.loop = true;
+    for (const type of ["pause", "playing", "stalled", "error"]) tone.addEventListener(type, () => note("audio " + type));
+    document.getElementById("audio").onclick = async (event) => {
+        if (tone.paused) await tone.play(); else tone.pause();
+        event.target.textContent = "Audio: " + (tone.paused ? "off" : "on");
+    };
+
+    document.getElementById("full").onclick = async (event) => {
+        const { value } = await __SWIFT_PWA__.invoke("window.isFullscreen");
+        await __SWIFT_PWA__.invoke("window.setFullscreen", { on: !value });
+        event.target.textContent = "Fullscreen: " + (value ? "off" : "on");
+    };
+  </script>
+</body>
+</html>

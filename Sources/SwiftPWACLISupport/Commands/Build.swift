@@ -382,10 +382,6 @@ struct Build: AsyncParsableCommand {
                     is not registered in — the OS refuses such a profile at install time (0xe8008012): \(names).
                     """)
                 }
-                if signIdentity == nil, let id = resolved.identity {
-                    signIdentity = id
-                    print("swift-pwa: --team \(team) → signing identity \"\(id)\"")
-                }
                 if profileURL == nil, let profile = resolved.profile {
                     profileURL = profile
                     print("swift-pwa: --team \(team) → provisioning profile \(profile.lastPathComponent)")
@@ -414,12 +410,19 @@ struct Build: AsyncParsableCommand {
                     profileURL = minted.profile
                     print("swift-pwa: minted provisioning profile \(minted.profile.lastPathComponent)")
                     if entitlementsURL == nil, let ent = minted.entitlements { entitlementsURL = ent }
-                    // The minted free-team profile names the cert that may sign
-                    // it; the team-string identity match above won't have found
-                    // it (free-team cert CN carries a different id).
-                    if signIdentity == nil, let id = await IOSSigning.identity(forProfileAt: minted.profile) {
-                        signIdentity = id
-                        print("swift-pwa: signing identity \"\(id)\" (from the minted profile)")
+                }
+                // The profile decides, because it names the certs that may sign
+                // it. The team id in a cert's name is only a fallback: a free
+                // team's cert carries a different id, and two certs can share
+                // one name when the profile lists only one of them.
+                if signIdentity == nil {
+                    var identity: IOSSigning.Identity?
+                    if let profileURL {
+                        identity = await IOSSigning.identity(forProfileAt: profileURL)
+                    }
+                    if let identity = identity ?? resolved.identity {
+                        signIdentity = identity.hash
+                        print("swift-pwa: --team \(team) → signing identity \(identity)")
                     }
                 }
                 if signIdentity == nil || profileURL == nil {

@@ -17,10 +17,25 @@ import Foundation
 /// The parsing / matching is split into pure functions so it's unit-testable
 /// without a real keychain or on-disk profiles.
 enum IOSSigning {
+    /// A code-signing certificate in the keychain. `codesign` is given the hash:
+    /// a renewed or second certificate has the same name as the first, and
+    /// `codesign` refuses a name that matches two.
+    struct Identity: Equatable, CustomStringConvertible {
+        /// The certificate's SHA-1, in hex.
+        var hash: String
+        var name: String
+
+        var description: String {
+            "\"\(name)\" (\(hash.prefix(8))…)"
+        }
+    }
+
     /// Signing inputs resolved from a team id. Any field may be `nil` if it
     /// couldn't be resolved; the caller only fills gaps the user didn't pass.
     struct Resolved: Equatable {
-        var identity: String?
+        /// Matched on the team id alone. A profile names the certificates that
+        /// may sign it, so ``identity(forProfileAt:)`` comes before this.
+        var identity: Identity?
         var profile: URL?
         var entitlements: URL?
         /// Profiles that match the app id, team and expiry but don't list the
@@ -44,12 +59,17 @@ enum IOSSigning {
     // MARK: - Pure logic (unit-tested)
 
     /// Parse `security find-identity -v -p codesigning` output into
-    /// `(sha1, name)` pairs. Lines look like:
+    /// identities. Lines look like:
     /// `  1) ABCD…1234 "Apple Development: you@example.com (TEAMID)"`.
-    static func parseIdentities(_ output: String) -> [(hash: String, name: String)] {
-        var result: [(String, String)] = []
+    ///
+    /// `-v` still lists a revoked certificate, with the reason after its name
+    /// (`(CSSMERR_TP_CERT_REVOKED)`); a line with one is skipped. The reason
+    /// can also be missing until macOS has checked, so this isn't enough to
+    /// choose between two certificates — the profile is.
+    static func parseIdentities(_ output: String) -> [Identity] {
+        var result: [Identity] = []
         for line in output.split(separator: "\n") {
-            // index) <40-hex> "<name>"
+            // index) <40-hex> "<name>", and nothing after it
             guard let open = line.firstIndex(of: "\""), line.hasSuffix("\"") else { continue }
             let name = String(line[line.index(after: open) ..< line.index(before: line.endIndex)])
             let prefix = line[line.startIndex ..< open]
@@ -57,18 +77,17 @@ enum IOSSigning {
             // prefix is [index, hash]; take the last token that looks like a hash.
             guard let hash = prefix.last.map(String.init), hash.allSatisfy(\.isHexDigit), hash.count >= 16
             else { continue }
-            result.append((hash, name))
+            result.append(Identity(hash: hash, name: name))
         }
         return result
     }
 
-    /// Pick the signing identity *name* for `team` — the 10-char id that
+    /// Pick the signing identity for `team` — the 10-char id that
     /// appears as `(TEAMID)` in the cert's common name. Prefers an "Apple
     /// Development" identity (the device-development cert) over others.
-    static func selectIdentity(team: String, from identities: [(hash: String, name: String)]) -> String? {
+    static func selectIdentity(team: String, from identities: [Identity]) -> Identity? {
         let matches = identities.filter { $0.name.contains("(\(team))") }
-        return matches.first(where: { $0.name.hasPrefix("Apple Development") })?.name
-            ?? matches.first?.name
+        return matches.first(where: { $0.name.hasPrefix("Apple Development") }) ?? matches.first
     }
 
     /// The app-id pattern a profile authorizes, with the team prefix stripped:
@@ -162,14 +181,16 @@ enum IOSSigning {
     /// the id in the authorized cert's `Apple Development: … (XXXXXXXXXX)` name
     /// don't match), so `selectIdentity(team:)` can't find it — but the profile
     /// lists the exact cert that may sign it, so we match on the cert's SHA-1
-    /// (which is what `security find-identity` prints as the identity hash).
+    /// (which is what `security find-identity` prints as the identity hash). It
+    /// is also what tells two certificates with the same name apart, since the
+    /// profile may list only one of them.
     static func identityForProfile(
-        plist: [String: Any], identities: [(hash: String, name: String)]
-    ) -> String? {
+        plist: [String: Any], identities: [Identity]
+    ) -> Identity? {
         #if canImport(CryptoKit)
             guard let certs = plist["DeveloperCertificates"] as? [Data] else { return nil }
             let profileCertHashes = Set(certs.map(sha1Hex))
-            return identities.first { profileCertHashes.contains($0.hash.uppercased()) }?.name
+            return identities.first { profileCertHashes.contains($0.hash.uppercased()) }
         #else
             return nil
         #endif
@@ -182,10 +203,9 @@ enum IOSSigning {
     #endif
 
     /// Resolve the signing identity for a profile *on disk* — decodes it and
-    /// matches its certs against the installed identities. Used after minting a
-    /// fresh profile (which `resolve`'s team-string match won't cover for a free
-    /// team). Returns `nil` if nothing matches.
-    static func identity(forProfileAt url: URL) async -> String? {
+    /// matches its certs against the installed identities. Returns `nil` if
+    /// nothing matches.
+    static func identity(forProfileAt url: URL) async -> Identity? {
         guard let out = try? await Shell.capture(
                   "/usr/bin/env", ["security", "find-identity", "-v", "-p", "codesigning"], discardStderr: true
               ),
@@ -224,12 +244,10 @@ enum IOSSigning {
     ) async -> Resolved {
         var resolved = Resolved()
 
-        var parsedIdentities: [(hash: String, name: String)] = []
         if let out = try? await Shell.capture(
             "/usr/bin/env", ["security", "find-identity", "-v", "-p", "codesigning"], discardStderr: true
         ) {
-            parsedIdentities = parseIdentities(out)
-            resolved.identity = selectIdentity(team: team, from: parsedIdentities)
+            resolved.identity = selectIdentity(team: team, from: parseIdentities(out))
         }
 
         var candidates: [(url: URL, plist: [String: Any])] = []
@@ -254,19 +272,13 @@ enum IOSSigning {
         resolved.profilesExcludedByDevice = choice.excludedByDevice
         if let best = choice.profile {
             resolved.profile = best
-            let bestPlist = candidates.first(where: { $0.url == best })?.plist
-            if let plist = bestPlist, let ent = entitlements(from: plist) {
+            if let plist = candidates.first(where: { $0.url == best })?.plist, let ent = entitlements(from: plist) {
                 let entURL = scratch.appendingPathComponent("swift-pwa-\(bundleID).entitlements")
                 if let data = try? PropertyListSerialization.data(fromPropertyList: ent, format: .xml, options: 0) {
                     try? fm.createDirectory(at: scratch, withIntermediateDirectories: true)
                     try? data.write(to: entURL)
                     resolved.entitlements = entURL
                 }
-            }
-            // Free-team fallback: the team-string identity match missed, but the
-            // profile names the cert that may sign it — use that.
-            if resolved.identity == nil, let plist = bestPlist {
-                resolved.identity = identityForProfile(plist: plist, identities: parsedIdentities)
             }
         }
 

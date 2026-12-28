@@ -5,7 +5,8 @@
     /// The view controller every iOS window hosts its web view in. It sends
     /// the page its geometry (#359) — bar regions and corner radii — after
     /// each layout pass, which is where rotation, folding, a window resize and
-    /// a safe-area change all land.
+    /// a safe-area change all land. It also answers for the system UI drawn over
+    /// the window, which ``isFullscreen`` hides.
     final class WebViewController: UIViewController {
         private let adapter: WKWebViewAdapter
         /// A hidden view over the whole page whose corners are concentric
@@ -26,6 +27,39 @@
         override func loadView() {
             view = adapter.webView
             cornerProbe = CornerRadii.makeProbe(over: view)
+        }
+
+        /// Hides the status bar, and asks iOS to hide the home indicator
+        /// (#370). The window itself always fills its scene.
+        var isFullscreen = false {
+            didSet {
+                guard isFullscreen != oldValue else { return }
+                setNeedsUpdateOfHomeIndicatorAutoHidden()
+                UIView.animate(withDuration: 0.25) {
+                    self.setNeedsStatusBarAppearanceUpdate()
+                } completion: { _ in
+                    // The bar regions can change where the safe area doesn't (a
+                    // rail that holds a camera as well as the status bar), and
+                    // that alone lays nothing out.
+                    self.view.setNeedsLayout()
+                }
+            }
+        }
+
+        /// UIKit already hides the status bar on an iPhone in landscape, which
+        /// `super` answers for.
+        override var prefersStatusBarHidden: Bool {
+            isFullscreen || super.prefersStatusBarHidden
+        }
+
+        override var prefersHomeIndicatorAutoHidden: Bool {
+            isFullscreen
+        }
+
+        /// A change of safe area alone doesn't promise a layout pass.
+        override func viewSafeAreaInsetsDidChange() {
+            super.viewSafeAreaInsetsDidChange()
+            view.setNeedsLayout()
         }
 
         override func viewDidLayoutSubviews() {

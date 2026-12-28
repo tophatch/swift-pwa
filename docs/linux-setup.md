@@ -640,6 +640,10 @@ box has, and the `bundle-smoke-linux` CI job runs them against an AppImage.
 
 ## Known limitations on Linux
 
+**`navigator.vibrate()` does nothing.** It returns `true`, as it does in desktop
+Chromium, so a page can call it without a check
+([javascript-api.md](javascript-api.md#navigatorvibrate--a-tick-under-the-finger)).
+
 **Corner radii read `0px`** ([javascript-api.md](javascript-api.md#corner-radii)). Whether a window has rounded corners,
 and how round, is up to the GTK theme and the window manager or compositor,
 and neither tells the app. This is the same on GTK3 and GTK4.

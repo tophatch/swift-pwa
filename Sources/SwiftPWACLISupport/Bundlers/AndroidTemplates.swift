@@ -323,6 +323,10 @@ enum AndroidTemplates {
                  `online` / `offline` events never fire. A normal,
                  install-time permission: nothing is shown to the user. -->
             <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+            <!-- VIBRATE: without it `navigator.vibrate()` returns true and the
+                 device stays still. A normal, install-time permission: nothing
+                 is shown to the user. -->
+            <uses-permission android:name="android.permission.VIBRATE"/>
             <!-- POST_NOTIFICATIONS: runtime permission on API 33+ for the
                  SystemNotifications plugin. Older API levels ignore the
                  declaration. The plugin's `requestAuthorization` triggers
@@ -480,6 +484,7 @@ enum AndroidTemplates {
     static let builtInPermissionNames: Set<String> = [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.VIBRATE",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",

@@ -135,8 +135,8 @@ was felt, 10 lighter than 30, and looping audio logged no pause. Still open ther
 the pattern as two separate taps, a dip in the audio, and haptics after coming back
 from the background. *Android* (a Galaxy Z Fold8, Android 17): the system logged
 each vibration at about its length, the pattern as two, also with audio playing and
-after coming back, and none for a control app built without `VIBRATE`. How each one
-feels there is still open. *Mac* (a MacBook Air M5's trackpad): all six counts right,
+after coming back, and none for a control app built without `VIBRATE`. By hand the four
+were distinct and the pattern felt like two; the long one ran on. *Mac* (a MacBook Air M5's trackpad): all six counts right,
 without being told that two keys do nothing.
 
 ## App icons

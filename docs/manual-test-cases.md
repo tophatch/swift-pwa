@@ -45,7 +45,7 @@ When adding new cases:
 | Updater      | 10    | **macOS ✓**¹   |
 | OAuth        | 2     | **scripted ✓**²|
 | App icons    | 3     | **scripted ✓**³|
-| Haptics      | 1     | iPhone, partly⁴|
+| Haptics      | 1     | **mostly ✓**⁴  |
 
 ¹ **macOS cases 1 + 2 verified end-to-end 2026-07-14** against a real
 bundled `Examples/HelloPWA` + the real `AppleUpdater` (ad-hoc and
@@ -130,11 +130,14 @@ silently using the timeout instead.
 
 ---
 
-⁴ **Haptics — iPhone partly walked 2026-12-28**, on an iPhone Duo with iOS 27.3.
-Every button was felt and looping audio logged no pause. Still open: whether 10
-is lighter than 30, the pattern as two separate taps, a dip in the audio, and
-haptics after coming back from the background. Android and the Mac trackpad
-haven't been tried.
+⁴ **Haptics walked 2026-12-28.** *iPhone* (an iPhone Duo, iOS 27.3): every button
+was felt, 10 lighter than 30, and looping audio logged no pause. Still open there:
+the pattern as two separate taps, a dip in the audio, and haptics after coming back
+from the background. *Android* (a Galaxy Z Fold8, Android 17): the system logged
+each vibration at about its length, the pattern as two, also with audio playing and
+after coming back, and none for a control app built without `VIBRATE`. How each one
+feels there is still open. *Mac* (a MacBook Air M5's trackpad): all six counts right,
+without being told that two keys do nothing.
 
 ## App icons
 
@@ -202,22 +205,25 @@ a few seconds and the pinned icon still opens the app.
 **What it covers:** Core Haptics on iPhone, the `VIBRATE` permission on Android,
 and `NSHapticFeedbackManager` on macOS.
 
-**Why human-only:** nothing but a hand can tell whether a device vibrated.
-`navigator.vibrate` returns `true` either way.
+**Why human-only:** nothing but a hand can tell what a device did.
+`navigator.vibrate` returns `true` either way. Android does log it: `adb shell
+dumpsys vibrator_manager`.
 
-**Setup:** a fresh `swift-pwa init` app whose page has a button for each of
-`navigator.vibrate(10)`, `(30)`, `(400)`, `([20, 80, 20])`, and one that calls
-`navigator.vibrate(5000)` and then `navigator.vibrate(0)` a second later. Add an
-`<audio>` element playing a loop.
+**Setup:** a fresh `swift-pwa init` app with `Scripts/bar-regions-probe/haptics.html`
+as its page. The Android phone isn't in silent mode or Do Not Disturb.
 
-**Steps:** press each button on an iPhone, an Android phone that isn't in silent
-mode, and a Mac with a Force Touch trackpad → repeat with the audio playing →
-send the app to the background and bring it back → press them again.
+**Steps:** on an iPhone and an Android phone, press each button → repeat with the
+audio playing → send the app to the background and bring it back → press them
+again. On a Mac with a Force Touch trackpad, rest a finger on it without clicking
+and press the keys A to F, counting the taps for each.
 
-**Pass criteria:** on both phones 10 is a light tick, 30 a firmer one, 400 a
-buzz, the pattern two separate taps, and the long one stops after a second. On
-the Mac each pulse is one tap. The audio never pauses or dips, and everything
-still works after the app comes back.
+**Pass criteria:** on both phones 10 is a light tick, 30 a firmer one, 400 a buzz
+and the pattern two separate taps. On the iPhone the long one stops after a second;
+on Android it can run on (see
+[javascript-api.md](javascript-api.md#navigatorvibrate--a-tick-under-the-finger)).
+The audio never pauses or dips, and everything still works after the app comes
+back. On the Mac the counts are 1, 3, 0, 1, 2, 0: C and F do nothing, so whoever
+counts shouldn't know that beforehand.
 
 ---
 

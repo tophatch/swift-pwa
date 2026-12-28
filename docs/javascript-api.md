@@ -1075,7 +1075,7 @@ feels depends on the hardware:
 | --- | --- | --- |
 | iPhone | filled, over Core Haptics | a pulse up to 30 ms is a single tap, lighter when shorter; a longer one buzzes for its length |
 | iPad | filled | none: no iPad has the hardware |
-| Android | the engine's own | the phone's vibration motor. Nothing in silent mode |
+| Android | the engine's own | the phone's vibration motor. Nothing in silent mode or Do Not Disturb |
 | macOS | filled, over the trackpad's haptics | one tap per pulse, whatever its length, and only while a finger is on a Force Touch trackpad |
 | Linux (GTK3/GTK4) | filled | none: nothing to vibrate |
 | Windows | the engine's own | none on a PC with nothing to vibrate |
@@ -1084,6 +1084,13 @@ It returns `false`, and does nothing, while the page is hidden or before the use
 has first clicked, tapped or typed in it. Otherwise it returns `true`, even where
 there is nothing to vibrate, so the return value doesn't tell you whether the
 user felt anything. Don't make a tick the only sign that something happened.
+
+**On Android, `navigator.vibrate(0)` may not stop a vibration.** On a Galaxy Z
+Fold8 (Android 17, WebView 159) a 5000 ms one ran to its end after `vibrate(0)`,
+which returned `true`; `vibrate([])` was the same. It's the engine's own
+implementation, so the runtime doesn't change it. Keep single pulses short. If you
+do have to cut one off, `navigator.vibrate(1)` replaced it on that phone, at the
+cost of a small tick.
 
 Android needs the `VIBRATE` permission, which the generated project declares.
 It's an install-time permission, so the user isn't asked.

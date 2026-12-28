@@ -656,18 +656,35 @@ for before.
 
 ## Fullscreen
 
-`window.setFullscreen(true)` hides the status bar, and the home indicator, which
-fades out and comes back when the user touches the screen. `false` puts both
-back, and `window.isFullscreen` reports the state. An iPhone in landscape has no
-status bar either way: UIKit hides it there.
+`window.setFullscreen(true)` hides the status bar and asks iOS to hide the home
+indicator, which is meant to fade out until the user touches the screen. `false`
+undoes both, and `window.isFullscreen` reports the state. Where UIKit hides the
+status bar by itself, as on most iPhones in landscape, it stays hidden either way.
 
 `env(safe-area-inset-*)` and the `--swiftpwa-bar-*` properties follow the change,
 as they do a rotation, so lay the page out with those rather than assuming that
-hiding the bar frees its space. A Dynamic Island or a camera still takes its
-part of the screen.
+hiding the bar frees its space. Measured on an iPhone Duo, iOS 27.3; every value
+not listed stayed the same, and all of them came back afterwards:
 
-How much each screen gives back hasn't been measured. To read it on a device,
-over USB:
+| Posture | Value | Before | Fullscreen |
+| --- | --- | --- | --- |
+| Cover screen, portrait | `env(safe-area-inset-right)` | 84 | 84 |
+| | `--swiftpwa-bar-right-top` | 174 | 82 |
+| Unfolded, landscape | `env(safe-area-inset-right)` | 84 | 0 |
+| | `--swiftpwa-bar-top-right` | 84 | 16 |
+| | `--swiftpwa-bar-bottom-right` | 84 | 16 |
+| | `--swiftpwa-bar-right-top` | 124 | 16 |
+
+So the inner screen gives back the whole rail, while the cover screen keeps its
+84pt inset and only takes the status cluster away. A page there that keeps clear
+of `env(safe-area-inset-right)` gains nothing. One that runs under the rail gets
+its top-right corner back. The bottom inset stayed at 34 on both.
+
+Two things aren't measured: a Dynamic Island iPhone, and what fullscreen adds
+for the home indicator. On the Duo's cover screen the indicator faded about 1.5
+seconds after launch on an untouched screen, fullscreen or not.
+
+To read another device, over USB:
 
 ```bash
 Scripts/verify-ios-bar-regions.sh --team <id> --fullscreen

@@ -18,13 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   touched the page. Detail is in
   [docs/javascript-api.md](docs/javascript-api.md#navigatorvibrate--a-tick-under-the-finger).
 
-- **iOS: `window.setFullscreen` hides the status bar and the home indicator**
-  (#370), as it hides the system bars on Android. It did nothing but emit the
+- **iOS: `window.setFullscreen` hides the status bar** (#370), and asks for the
+  home indicator to hide too, as it hides the system bars on Android. It did nothing but emit the
   event, and `window.isFullscreen` always answered `false`, so a reading app
   could show a page unobstructed on one platform only. The safe-area insets and
-  `--swiftpwa-bar-*` regions are read again after the change. What each iPhone's
-  screen gives back is not measured yet; `Scripts/verify-ios-bar-regions.sh
-  --fullscreen` reads it. See
+  `--swiftpwa-bar-*` regions are read again after the change. Measured on an
+  iPhone Duo: unfolded in landscape, the page gets the whole 84pt rail back. The
+  cover screen keeps the inset and only the status cluster goes. See
   [docs/ios-setup.md](docs/ios-setup.md#fullscreen).
 
 ### Fixed

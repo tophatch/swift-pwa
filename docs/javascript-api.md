@@ -258,8 +258,7 @@ fills its scene, whose size is the user's to set, so `setSize`, `setPosition`,
 `minimize` and `maximize` do nothing there; `window.size` reports the scene's.
 
 On a phone or tablet the window already fills the screen, so
-`window.setFullscreen` hides the system UI over it: the status bar and home
-indicator on iOS ([ios-setup.md](ios-setup.md#fullscreen)), the status and
+`window.setFullscreen` hides the system UI over it: the status bar on iOS ([ios-setup.md](ios-setup.md#fullscreen)), the status and
 navigation bars on Android
 ([android-setup.md](android-setup.md#fullscreen-cutouts-and-corners)).
 

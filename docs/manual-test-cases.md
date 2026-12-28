@@ -45,7 +45,7 @@ When adding new cases:
 | Updater      | 10    | **macOS ✓**¹   |
 | OAuth        | 2     | **scripted ✓**²|
 | App icons    | 3     | **scripted ✓**³|
-| Haptics      | 1     | not yet walked |
+| Haptics      | 1     | iPhone, partly⁴|
 
 ¹ **macOS cases 1 + 2 verified end-to-end 2026-07-14** against a real
 bundled `Examples/HelloPWA` + the real `AppleUpdater` (ad-hoc and
@@ -129,6 +129,12 @@ minutes later means the session's cancellation path isn't wired and the app is
 silently using the timeout instead.
 
 ---
+
+⁴ **Haptics — iPhone partly walked 2026-12-28**, on an iPhone Duo with iOS 27.3.
+Every button was felt and looping audio logged no pause. Still open: whether 10
+is lighter than 30, the pattern as two separate taps, a dip in the audio, and
+haptics after coming back from the background. Android and the Mac trackpad
+haven't been tried.
 
 ## App icons
 

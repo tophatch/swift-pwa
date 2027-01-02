@@ -85,6 +85,46 @@
             #expect((missing as? HTTPURLResponse)?.statusCode == 404)
         }
 
+        /// Heap growth over `scans` scans on a thread that stays alive, which is
+        /// how the watcher runs: nothing autoreleased there is freed until the
+        /// thread exits, unless the scan frees it itself.
+        private func heapGrowth(scans: Int, server: DevServer) async -> Int {
+            await withCheckedContinuation { continuation in
+                Thread.detachNewThread {
+                    func bytesInUse() -> Int {
+                        var stats = malloc_statistics_t()
+                        malloc_zone_statistics(nil, &stats)
+                        return Int(stats.size_in_use)
+                    }
+                    _ = server.signature() // one-time caches
+                    let before = bytesInUse()
+                    for _ in 0 ..< scans { _ = server.signature() }
+                    continuation.resume(returning: bytesInUse() - before)
+                }
+            }
+        }
+
+        @Test("watching for changes doesn't accumulate memory")
+        func scansDoNotAccumulate() async throws {
+            let web = try tmpWeb()
+            defer { try? FileManager.default.removeItem(at: web) }
+            let files = 200, scans = 200
+            for i in 0 ..< files {
+                try Data().write(to: web.appendingPathComponent("asset-\(i).bin"))
+            }
+            let server = DevServer(root: web, entry: "index.html")
+
+            // The heap is shared with whatever else the suite is running, so
+            // take the smallest of a few attempts: a scan that holds on to its
+            // files does so in every one of them.
+            var smallest = Int.max
+            for _ in 0 ..< 5 {
+                smallest = await min(smallest, heapGrowth(scans: scans, server: server))
+            }
+            // Keeping even 50 bytes per file per scan would be twice this.
+            #expect(smallest < files * scans * 25, "grew \(smallest) bytes over \(scans) scans")
+        }
+
         @Test("pushes a reload event when a file changes")
         func reloadsOnChange() async throws {
             let web = try tmpWeb()

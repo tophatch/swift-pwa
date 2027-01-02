@@ -48,6 +48,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `input.key`'s `activate` too.
 - **The JavaScript docs read `window.isFullscreen` correctly.** It answers
   `{ value }`, not `{ isFullscreen }`.
+- **`swift-pwa dev` no longer grows while it runs.** One left running for 4.8
+  hours on a project with about 170 files held 2.56 GB. The live-reload watcher
+  lists the whole of `web/` every 0.3 s, on a thread that lives as long as the
+  command, and macOS kept every path it had listed until that thread ended. The
+  growth came from time and the number of files, not from edits or reloads: about
+  0.15 MB a second with 150 files and nothing happening. Each scan now frees what
+  it listed. macOS only; Linux and Windows have no autorelease pools.
 
 ## [0.13.0] - 2026-12-27
 

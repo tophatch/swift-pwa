@@ -13,8 +13,9 @@ import SwiftPWACore
     /// show up live.
     ///
     /// The socket layer goes through `LoopbackSocket` (BSD sockets on Darwin/Glibc,
-    /// Winsock on Windows) so this file carries no platform `#if`; the file
-    /// watcher is plain Foundation and already portable. `@unchecked Sendable`
+    /// Winsock on Windows) so it carries no platform `#if` here; the file
+    /// watcher is plain Foundation, and portable but for the autorelease pool
+    /// Darwin needs. `@unchecked Sendable`
     /// + an `NSLock` guard the shared client list across the accept /
     /// per-connection / watcher threads — same pattern as `CommandRegistry`.
     final class DevServer: @unchecked Sendable {
@@ -197,7 +198,19 @@ import SwiftPWACore
 
         /// A cheap fingerprint of the tree: each file's path + size +
         /// mtime. Any add / edit / delete changes it.
-        private func signature() -> String {
+        ///
+        /// Foundation autoreleases every URL it enumerates, and the watcher's
+        /// thread never exits, so without a pool of its own each scan stays in
+        /// memory for as long as `dev` runs. Only Darwin has autorelease pools.
+        func signature() -> String {
+            #if canImport(Darwin)
+                autoreleasepool { scanTree() }
+            #else
+                scanTree()
+            #endif
+        }
+
+        private func scanTree() -> String {
             let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
             guard let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else { return "" }
             var acc = ""
